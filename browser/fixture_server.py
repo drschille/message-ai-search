@@ -126,7 +126,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path in ASSETS:
             filename, content_type = ASSETS[url.path]
-            self.send_body(200, content_type, Path(__file__).with_name(filename).read_bytes())
+            content = Path(__file__).with_name(filename).read_bytes()
+            if url.path == "/":
+                content = content.replace(b"<body>", b'<body class="fixture-demo">', 1)
+            self.send_body(200, content_type, content)
             return
         if url.path == "/api/v1/health":
             self.send_json(200, {"status": "ok"})

@@ -28,10 +28,17 @@ button:disabled { opacity: .6; cursor: default; }
 button:enabled:hover { border-color: var(--green); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem 1rem;
   padding: .85rem max(1.25rem, calc((100% - 78rem) / 2));
   background: var(--green);
 }
 .masthead a { color: var(--paper); font-weight: 650; text-decoration: none; white-space: nowrap; }
+.masthead .skill-download { font-size: .875rem; text-decoration: underline; text-underline-offset: .2em; }
+.fixture-demo .skill-download { display: none; }
 .workspace {
   width: min(100% - 2.5rem, 78rem);
   margin: clamp(1.25rem, 4vw, 3.5rem) auto;
