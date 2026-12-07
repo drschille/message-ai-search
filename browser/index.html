@@ -26,6 +26,11 @@
         <button id="previous" type="button">Previous</button>
         <button id="next" type="button">Next</button>
       </div>
+      <details id="saved-annotations">
+        <summary>Saved annotations</summary>
+        <p id="saved-status" role="status"></p>
+        <ul class="saved-annotations-list"></ul>
+      </details>
     </section>
     <section class="reader" aria-labelledby="reader-heading">
       <header class="reader-header">
@@ -36,5 +41,29 @@
       <div id="passages"></div>
     </section>
   </main>
+  <dialog id="annotation-editor" aria-labelledby="annotation-heading">
+    <form id="annotation-form">
+      <h2 id="annotation-heading">Save annotation</h2>
+      <blockquote id="annotation-quote"></blockquote>
+      <label id="annotation-kind-field">Type
+        <select id="annotation-kind">
+          <option value="highlight">Highlight</option>
+          <option value="note">Note</option>
+        </select>
+      </label>
+      <label id="annotation-color-field">Highlight color
+        <input id="annotation-color" type="color" value="#ffd54f">
+      </label>
+      <label id="annotation-note-field" hidden>Note text
+        <textarea id="annotation-note" rows="4"></textarea>
+      </label>
+      <p id="annotation-status" role="status"></p>
+      <div class="passage-actions">
+        <button id="refresh-after-save" type="button" hidden>Refresh saved annotations</button>
+        <button class="primary" id="save-annotation" type="submit">Save</button>
+        <button id="cancel-annotation" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

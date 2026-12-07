@@ -108,3 +108,43 @@ h1, h2 { font: 500 clamp(1.8rem, 3vw, 2.65rem)/1.08 Georgia, serif; letter-spaci
 @media (max-width: 48rem) {
   .workspace { grid-template-columns: 1fr; }
 }
+#annotation-editor {
+  width: min(30rem, 100% - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--rule);
+  border-radius: .5rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+#annotation-editor::backdrop { background: #242a2480; }
+#annotation-editor h2 { font-size: 1.65rem; }
+#annotation-editor blockquote {
+  margin: .75rem 0;
+  padding: .5rem .75rem;
+  border-inline-start: 2px solid var(--rule);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#annotation-editor label { display: grid; gap: .3rem; margin: .8rem 0; }
+#annotation-editor textarea { width: 100%; resize: vertical; font: inherit; }
+.annotation-anchor.note-anchor { text-decoration: underline dotted var(--accent); text-underline-offset: .2em; }
+.passage-annotations, .saved-annotations-list { list-style: none; margin: .65rem 0 0; padding: 0; }
+.passage-annotations li, .saved-annotations-list li { padding: .5rem 0; border-top: 1px solid var(--rule); }
+.passage-annotations p, .saved-annotations-list p { margin: 0 0 .35rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+#saved-annotations { border-top: 1px solid var(--rule); margin-top: 1.5rem; padding-top: .65rem; }
+#saved-annotations summary { cursor: pointer; font-weight: 650; }
+.saved-annotations-list a { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
+.version-comparison { margin-top: 1rem; border-inline-start: 2px solid var(--rule); padding-inline-start: .75rem; }
+.version-comparison h4 { margin: .75rem 0 .25rem; }
+.comparison-text { font: 1.15rem/1.65 Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+@media (min-width: 60rem) {
+  .passage:has(> .version-comparison .comparison-text) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1rem;
+    align-items: start;
+  }
+  .passage:has(> .version-comparison .comparison-text) > * { grid-column: 1 / -1; }
+  .passage:has(> .version-comparison .comparison-text) > .passage-text { grid-column: 1; grid-row: 2; }
+  .passage:has(> .version-comparison .comparison-text) > .version-comparison { grid-column: 2; grid-row: 2; }
+}

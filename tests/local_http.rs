@@ -231,7 +231,11 @@ async fn reads_current_sermon_and_keeps_the_original_citation_resolvable_after_c
     let passage_id = citation["passageId"].as_str().unwrap();
     let sermon_url = format!("/api/v1/sermons/{sermon_id}");
     let passage_url = format!("/api/v1/passages/{passage_id}");
-    let original = server.get(&passage_url, 200).await;
+    let mut original = server.get(&passage_url, 200).await;
+    assert_eq!(
+        original.as_object_mut().unwrap().remove("currentPassageId"),
+        Some(json!(passage_id))
+    );
     assert_eq!(&original["citation"], citation);
     assert_eq!(original["text"], "🔔 Listen.\nKeep watch.");
     let span = &original["spans"][1];
@@ -262,7 +266,15 @@ async fn reads_current_sermon_and_keeps_the_original_citation_resolvable_after_c
     let current = server.get(&sermon_url, 200).await;
     assert_eq!(current["passages"][0]["text"], "🔔 Listen.\nKeep vigil.");
     assert_ne!(current["passages"][0]["citation"]["passageId"], passage_id);
-    assert_eq!(server.get(&passage_url, 200).await, original);
+    let mut historical = server.get(&passage_url, 200).await;
+    assert_eq!(
+        historical
+            .as_object_mut()
+            .unwrap()
+            .remove("currentPassageId"),
+        Some(current["passages"][0]["citation"]["passageId"].clone())
+    );
+    assert_eq!(historical, original);
     assert_eq!(
         server.get("/api/v1/search?q=watch", 200).await["items"],
         json!([])

@@ -7,7 +7,7 @@ The service binds to `127.0.0.1:8987` by default. The browser and API share an o
 | GET /api/v1/health | 200 with `{"status":"ok"}` |
 | GET /api/v1/search | 200 with paginated matches |
 | GET /api/v1/sermons/{sermonId} | 200 with metadata and ordered passages |
-| GET /api/v1/passages/{passageId} | 200 with canonical text, citation, and ordered spans |
+| GET /api/v1/passages/{passageId} | 200 with canonical text, citation, ordered spans, and `currentPassageId` |
 | POST /api/v1/annotations | 201 with stored annotation |
 | GET /api/v1/annotations | 200 with an array, optionally filtered by `passageId` and ordered by `sort=created` or `sort=sermon` |
 | PATCH /api/v1/annotations/{annotationId} | 200 with updated annotation |
@@ -17,6 +17,7 @@ The service binds to `127.0.0.1:8987` by default. The browser and API share an o
 
 - A citation contains opaque string IDs `sermonId` and `passageId`, string `title` and `dateCode`, and integer `passageNumber` starting at one. Unchanged records retain their IDs across reimports. A passage ID is never assigned to different text.
 - A sermon contains `sermonId`, `title`, `dateCode`, and a `passages` array in reading order. Each passage contains `text`, `citation`, and an ordered `spans` array.
+- A direct passage response returns the requested version and a `currentPassageId`. The pointer equals the requested ID for a current passage, points to its replacement for a superseded passage, and is null when no current version exists. Sermon responses list only current passages.
 - Each span has an opaque string `spanId` scoped to its passage and integer `start` and `end` offsets into `text`. Offsets are zero-based, half-open UTF-16 code units. Unchanged text and boundaries retain span IDs. MessageHub U+001F separates spans. A following CR becomes a newline. Copying a span returns only its canonical text slice.
 - Search requires nonblank `q`. It matches case-insensitively with implicit AND between words and contiguous phrases in double quotes. Other punctuation separates tokens. Results contain a plain-text `snippet` and `citation`, one per passage, ordered by relevance then by ascending passage ID. Integer `limit` ranges from 1 to 100 and defaults to 20. Integer `offset` defaults to zero and must be nonnegative. The response includes `items`, `limit`, `offset`, and nullable `nextOffset`. Restart paging after the corpus changes.
 - Annotation creation takes `passageId`, `anchor`, `kind`, `body`, and `color`. A span anchor uses `{"type":"span","spanId":"…"}`. A range anchor uses `{"type":"range","start":0,"end":4,"quote":"…"}` with nonempty, in-bounds UTF-16 offsets on Unicode scalar boundaries and an exact quote. Span IDs must belong to the passage. New annotations can target only the current passage version. Existing annotations remain attached to their original version after a correction.
@@ -171,6 +172,7 @@ The sermon and its identifiers are fictional.
 
 ```json
 {
+  "currentPassageId": "p1",
   "text": "🔔 Listen.\nKeep watch.",
   "citation": {
     "sermonId": "s1",
@@ -202,6 +204,7 @@ The sermon and its identifiers are fictional.
 
 ```json
 {
+  "currentPassageId": "p2",
   "text": "Listen again.",
   "citation": {
     "sermonId": "s1",

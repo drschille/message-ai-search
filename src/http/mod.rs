@@ -1,6 +1,7 @@
 //! Shared loopback HTTP service for the local v1 API.
 
 pub mod annotations;
+pub mod browser;
 mod database;
 mod error;
 mod reads;

@@ -131,6 +131,9 @@ class DemoHandler(BaseHTTPRequestHandler):
         if url.path == "/api/v1/health":
             self.send_json(200, {"status": "ok"})
             return
+        if url.path == "/api/v1/annotations":
+            self.send_json(200, [])
+            return
         if url.path == "/api/v1/search":
             try:
                 page = search(parse_qs(url.query, keep_blank_values=True))

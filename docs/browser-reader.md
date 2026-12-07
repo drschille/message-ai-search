@@ -17,7 +17,13 @@ Open <http://127.0.0.1:8987/>. If the port is in use, run the command with `--po
 
 ## Serve with the local API
 
-Serve `browser/index.html` at `/` and serve `browser/reader.css` and `browser/reader.js` from the same root, including on requests to `/?passage=…`. The assets make same-origin requests to the search, sermon, and passage routes in the [local API contract](local-api-contract.md). T10 integrates this with the production service.
+Run the Rust service with the SQLite database containing your indexed sermons:
+
+```sh
+cargo run --bin serve-message-search -- /absolute/path/to/sermons.sqlite
+```
+
+Open <http://127.0.0.1:8987/> to search and read the live corpus. Pass `0` after the database path to use a free port and open the address printed by the server. The built binary can start from another directory because it embeds the browser assets. Direct links at `/?passage=…` open the requested passage on the same origin as the [local API](local-api-contract.md).
 
 ## Run browser regression checks
 
@@ -28,3 +34,16 @@ BROWSER_BINARY="/path/to/chromium" node browser/tests/smoke.mjs
 ```
 
 Use the full browser executable path. The test starts the fixture server on a free loopback port and uses a temporary browser profile.
+
+## Verify annotations with the live service
+
+Select text within one passage and choose **Annotate selection**. Pick a highlight or a note, then use **Saved annotations** to return to the exact selection. A saved annotation on an original passage may offer **Compare with current passage**.
+
+The end-to-end test launches the Rust service with a temporary database and uses the same browser executable setting as the fixture smoke test:
+
+```sh
+cargo build --bins
+BROWSER_BINARY="/path/to/chromium" node browser/tests/live.mjs
+```
+
+If the binaries are outside `target/debug/`, set `SERVER_BINARY` and `IMPORTER_BINARY` to their paths.

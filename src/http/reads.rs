@@ -177,14 +177,25 @@ async fn sermon(
     Ok(Json(sermon.into()))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectPassageResponse {
+    #[serde(flatten)]
+    passage: PassageResponse,
+    current_passage_id: Option<String>,
+}
+
 async fn passage(
     State(state): State<ServiceState>,
     id: Result<Path<String>, PathRejection>,
-) -> Result<Json<PassageResponse>, ApiError> {
+) -> Result<Json<DirectPassageResponse>, ApiError> {
     let Path(id) = id.map_err(|_| ApiError::invalid_request("Invalid passage ID."))?;
-    let passage = state
-        .with_store(move |store| store.passage(&id))
+    let (passage, current_passage_id) = state
+        .with_store(move |store| store.passage_with_current(&id))
         .await?
         .ok_or_else(|| ApiError::not_found("Passage not found."))?;
-    Ok(Json(passage.into()))
+    Ok(Json(DirectPassageResponse {
+        passage: passage.into(),
+        current_passage_id,
+    }))
 }

@@ -50,8 +50,16 @@ pub struct Sermon {
 impl ReadStore {
     /// Retrieve a passage by ID, including a historical version.
     pub fn passage(&self, id: &str) -> Result<Option<Passage>, StoreError> {
+        Ok(self.passage_with_current(id)?.map(|(passage, _)| passage))
+    }
+
+    /// Read the requested version and its current version ID in one snapshot.
+    pub(crate) fn passage_with_current(
+        &self,
+        id: &str,
+    ) -> Result<Option<(Passage, Option<String>)>, StoreError> {
         let tx = self.db.unchecked_transaction()?;
-        let passage = find_passage(&tx, id)?;
+        let passage = find_passage_with_current(&tx, id)?;
         tx.commit()?;
         Ok(passage)
     }
@@ -84,12 +92,20 @@ impl ReadStore {
 }
 
 pub(crate) fn find_passage(db: &Connection, id: &str) -> rusqlite::Result<Option<Passage>> {
+    Ok(find_passage_with_current(db, id)?.map(|(passage, _)| passage))
+}
+
+fn find_passage_with_current(
+    db: &Connection,
+    id: &str,
+) -> rusqlite::Result<Option<(Passage, Option<String>)>> {
     db.query_row(
-        "SELECT lp.sermon_id, pv.id, pv.title, pv.date_code, pv.passage_number, pv.text
+        "SELECT lp.sermon_id, pv.id, pv.title, pv.date_code, pv.passage_number, pv.text,
+                lp.current_version_id
          FROM passage_versions pv JOIN logical_passages lp ON lp.id = pv.logical_id
          WHERE pv.id = ?1",
         [id],
-        |row| read_passage(db, row),
+        |row| Ok((read_passage(db, row)?, row.get(6)?)),
     )
     .optional()
 }

@@ -18,13 +18,19 @@ class ApiError extends Error {
   }
 }
 
-async function readApi(path) {
-  const response = await fetch(path, { headers: { Accept: "application/json" } });
+async function readApi(path, method = "GET", body) {
+  const headers = { Accept: "application/json" };
+  const options = { method, headers };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     throw new ApiError(response.status, payload?.error?.message ?? "The server returned an error.");
   }
-  return response.json();
+  return response.status === 204 ? null : response.json();
 }
 
 function element(tag, text, className) {
@@ -34,8 +40,10 @@ function element(tag, text, className) {
   return node;
 }
 
-function passageLink(passageId) {
-  return `/?${new URLSearchParams({ passage: passageId })}`;
+function passageLink(passageId, annotationId) {
+  const params = new URLSearchParams({ passage: passageId });
+  if (annotationId) params.set("annotation", annotationId);
+  return `/?${params}`;
 }
 
 function renderResults(items) {
@@ -119,6 +127,299 @@ previous.addEventListener("click", () => {
 });
 
 let readerRequest = 0;
+let passageViews = [];
+const editor = document.querySelector("#annotation-editor");
+const annotationForm = document.querySelector("#annotation-form");
+const annotationHeading = document.querySelector("#annotation-heading");
+const annotationQuote = document.querySelector("#annotation-quote");
+const annotationKind = document.querySelector("#annotation-kind");
+const kindField = document.querySelector("#annotation-kind-field");
+const annotationColor = document.querySelector("#annotation-color");
+const colorField = document.querySelector("#annotation-color-field");
+const annotationNote = document.querySelector("#annotation-note");
+const noteField = document.querySelector("#annotation-note-field");
+const annotationStatus = document.querySelector("#annotation-status");
+const saveAnnotation = document.querySelector("#save-annotation");
+const refreshAfterSave = document.querySelector("#refresh-after-save");
+let draft = null;
+let records = [];
+let annotationRequest = 0;
+const savedAnnotations = document.querySelector("#saved-annotations");
+const savedList = savedAnnotations.querySelector("ul");
+const savedStatus = document.querySelector("#saved-status");
+
+function captureSelection(body, text) {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) {
+    throw new Error("Select text in this passage first.");
+  }
+  const range = selection.getRangeAt(0);
+  if (!body.contains(range.startContainer) || !body.contains(range.endContainer)) {
+    throw new Error("Select text within a single passage.");
+  }
+  const prefix = document.createRange();
+  prefix.selectNodeContents(body);
+  prefix.setEnd(range.startContainer, range.startOffset);
+  const start = prefix.toString().length;
+  prefix.setEnd(range.endContainer, range.endOffset);
+  const end = prefix.toString().length;
+  const splitsPair = (offset) => /[\uD800-\uDBFF]/.test(text[offset - 1] ?? "")
+    && /[\uDC00-\uDFFF]/.test(text[offset] ?? "");
+  if (end <= start || splitsPair(start) || splitsPair(end)) {
+    throw new Error("Select complete characters within this passage.");
+  }
+  return { type: "range", start, end, quote: text.slice(start, end) };
+}
+
+function updateEditorFields() {
+  const isNote = annotationKind.value === "note";
+  noteField.hidden = !isNote;
+  annotationNote.required = isNote;
+  colorField.hidden = isNote;
+}
+
+function openEditor(view, anchor, annotation = null) {
+  draft = { view, anchor, annotation };
+  annotationHeading.textContent = annotation ? "Edit annotation" : "Save annotation";
+  annotationQuote.textContent = view.passage.text.slice(anchor.start, anchor.end);
+  kindField.hidden = Boolean(annotation);
+  annotationKind.value = annotation?.kind ?? "highlight";
+  annotationColor.value = annotation?.color ?? "#ffd54f";
+  annotationNote.value = annotation?.body ?? "";
+  annotationStatus.textContent = "";
+  refreshAfterSave.hidden = true;
+  saveAnnotation.disabled = false;
+  updateEditorFields();
+  editor.showModal();
+}
+
+annotationKind.addEventListener("change", updateEditorFields);
+document.querySelector("#cancel-annotation").addEventListener("click", () => editor.close());
+editor.addEventListener("close", () => {
+  if (!editor.open) draft = null;
+});
+
+function annotationPath(id) {
+  return `/api/v1/annotations/${encodeURIComponent(id)}`;
+}
+
+function annotationRange(record, passage) {
+  const range = record.anchor.type === "span"
+    ? passage.spans.find((span) => span.spanId === record.anchor.spanId)
+    : record.anchor;
+  if (!range || range.start < 0 || range.end > passage.text.length || range.start >= range.end) return null;
+  return { start: range.start, end: range.end };
+}
+
+function renderTranscript(view, anchored) {
+  const { body, passage, sourceSpans, anchorNodes } = view;
+  body.replaceChildren();
+  sourceSpans.length = 0;
+  anchorNodes.clear();
+
+  function appendSegment(container, start, end) {
+    const related = anchored.filter(({ range }) => range.start < end && range.end > start);
+    const splits = new Set([start, end]);
+    for (const { range } of related) {
+      splits.add(Math.max(start, range.start));
+      splits.add(Math.min(end, range.end));
+    }
+    const boundaries = [...splits].sort((a, b) => a - b);
+    for (let index = 1; index < boundaries.length; index++) {
+      const left = boundaries[index - 1];
+      const right = boundaries[index];
+      const text = passage.text.slice(left, right);
+      const active = related.filter(({ range }) => range.start <= left && range.end >= right);
+      if (!active.length) {
+        container.append(document.createTextNode(text));
+        continue;
+      }
+      const mark = element("span", text, "annotation-anchor");
+      mark.dataset.annotationIds = active.map(({ record }) => record.annotationId).join(" ");
+      const colors = active
+        .filter(({ record }) => record.kind === "highlight")
+        .map(({ record }) => record.color)
+        .filter((color) => /^#[0-9a-f]{6}$/i.test(color));
+      if (colors.length === 1) mark.style.backgroundColor = colors[0];
+      if (colors.length > 1) {
+        const stops = colors.map((color, index) =>
+          `${color} ${100 * index / colors.length}% ${100 * (index + 1) / colors.length}%`);
+        mark.style.backgroundImage = `linear-gradient(to bottom, ${stops.join(", ")})`;
+      }
+      mark.classList.toggle("note-anchor", active.some(({ record }) => record.kind === "note"));
+      for (const { record } of active) {
+        if (!anchorNodes.has(record.annotationId)) anchorNodes.set(record.annotationId, mark);
+      }
+      container.append(mark);
+    }
+  }
+
+  let offset = 0;
+  for (const span of passage.spans) {
+    appendSegment(body, offset, span.start);
+    const source = element("span");
+    source.dataset.spanId = span.spanId;
+    appendSegment(source, span.start, span.end);
+    body.append(source);
+    sourceSpans.push(source);
+    offset = span.end;
+  }
+  appendSegment(body, offset, passage.text.length);
+}
+
+function renderAnnotations(view) {
+  const attached = records.filter((record) => record.passageId === view.passage.citation.passageId);
+  const state = JSON.stringify(attached);
+  if (view.annotationState === state) return;
+  view.annotationState = state;
+  const anchors = attached.map((record) => ({ record, range: annotationRange(record, view.passage) }));
+  renderTranscript(view, anchors.filter(({ range }) => range));
+  view.annotationList.replaceChildren(...anchors.map(({ record, range }) => {
+    const item = element("li");
+    const content = record.kind === "note" ? record.body : "Highlight";
+    item.append(element("p", content));
+    const controls = element("div", undefined, "passage-actions");
+    if (range) controls.append(action("Edit", () => openEditor(view, range, record)));
+    const remove = action("Delete", () => deleteAnnotation(view, record, remove));
+    controls.append(remove);
+    item.append(controls);
+    return item;
+  }));
+  view.annotationList.hidden = !anchors.length;
+}
+
+function updateRecords(nextRecords) {
+  records = nextRecords;
+  passageViews.forEach(renderAnnotations);
+  renderSavedAnnotations();
+}
+
+function renderSavedAnnotations() {
+  savedList.replaceChildren(...records.map((record) => {
+    const item = element("li");
+    const label = record.kind === "note" ? record.body : record.anchor.quote ?? "Highlight";
+    const link = element("a", label);
+    link.href = passageLink(record.passageId, record.annotationId);
+    link.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (location.href !== link.href) history.pushState(null, "", link.href);
+      openLocation();
+    });
+    item.append(element("p", record.kind === "note" ? "Note" : "Highlight", "citation"), link);
+    return item;
+  }));
+  savedStatus.textContent = records.length ? "" : "No saved annotations.";
+}
+
+savedAnnotations.addEventListener("toggle", async () => {
+  if (!savedAnnotations.open) return;
+  savedStatus.textContent = "Loading saved annotations…";
+  try {
+    await loadAnnotations();
+  } catch {
+    savedStatus.textContent = "Saved annotations could not be loaded. Reopen the list to retry.";
+  }
+});
+
+async function loadAnnotations() {
+  const request = ++annotationRequest;
+  const next = await readApi("/api/v1/annotations");
+  if (request === annotationRequest) updateRecords(next);
+  return next;
+}
+
+async function deleteAnnotation(view, record, control) {
+  control.disabled = true;
+  try {
+    await readApi(annotationPath(record.annotationId), "DELETE");
+    annotationRequest++;
+    updateRecords(records.filter((item) => item.annotationId !== record.annotationId));
+    view.annotationStatus.textContent = "Annotation deleted.";
+  } catch (error) {
+    view.annotationStatus.textContent = error instanceof ApiError
+      ? error.message
+      : "Could not confirm deletion. Reopen the passage to check.";
+    control.disabled = false;
+  }
+}
+
+async function verifyUnknownSave(pending) {
+  refreshAfterSave.hidden = true;
+  try {
+    const latest = await loadAnnotations();
+    if (draft !== pending) return;
+    const matching = latest.some((record) => !pending.existingIds.has(record.annotationId)
+      && record.passageId === pending.payload.passageId && record.kind === pending.payload.kind
+      && record.body === pending.payload.body && record.color === pending.payload.color
+      && record.anchor.type === "range" && record.anchor.start === pending.anchor.start
+      && record.anchor.end === pending.anchor.end && record.anchor.quote === pending.anchor.quote);
+    annotationStatus.textContent = matching
+      ? "A matching annotation is saved. Close this editor to view it."
+      : "Save could not be confirmed. Saved annotations were refreshed. Review the list before retrying.";
+    saveAnnotation.disabled = matching;
+  } catch {
+    if (draft !== pending) return;
+    annotationStatus.textContent = "Save could not be confirmed. Refresh saved annotations before retrying.";
+    refreshAfterSave.hidden = false;
+  }
+}
+
+refreshAfterSave.addEventListener("click", () => { if (draft) void verifyUnknownSave(draft); });
+
+annotationForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!draft || saveAnnotation.disabled) return;
+  const pending = draft;
+  const kind = annotationKind.value;
+  const content = kind === "note" ? { body: annotationNote.value } : { color: annotationColor.value };
+  const annotation = pending.annotation;
+  pending.payload = {
+    passageId: pending.view.passage.citation.passageId,
+    anchor: pending.anchor,
+    kind,
+    body: content.body ?? null,
+    color: content.color ?? null,
+  };
+  pending.existingIds = new Set(records.map((record) => record.annotationId));
+  saveAnnotation.disabled = true;
+  annotationStatus.textContent = "Saving…";
+  try {
+    const saved = annotation
+      ? await readApi(annotationPath(annotation.annotationId), "PATCH", content)
+      : await readApi("/api/v1/annotations", "POST", pending.payload);
+    annotationRequest++;
+    updateRecords(annotation
+      ? records.map((record) => record.annotationId === saved.annotationId ? saved : record)
+      : [...records, saved]);
+    if (draft !== pending) return;
+    editor.close();
+    pending.view.annotationStatus.textContent = "Annotation saved.";
+  } catch (error) {
+    if (draft !== pending) {
+      if (!annotation && !(error instanceof ApiError)) void loadAnnotations().catch(() => {});
+      return;
+    }
+    if (!annotation && !(error instanceof ApiError)) {
+      await verifyUnknownSave(pending);
+    } else {
+      annotationStatus.textContent = error instanceof ApiError
+        ? error.message
+        : "Could not confirm the edit. Your draft was kept.";
+      saveAnnotation.disabled = false;
+    }
+  }
+});
+
+function captureForEditor(view) {
+  try {
+    const anchor = captureSelection(view.body, view.passage.text);
+    view.annotationStatus.textContent = "";
+    openEditor(view, anchor);
+  } catch (error) {
+    view.annotationStatus.textContent = error.message;
+  }
+}
 
 function action(label, handler) {
   const button = element("button", label);
@@ -163,6 +464,56 @@ function spanControls(sourceSpans, status) {
   return details;
 }
 
+function historicalComparison(view) {
+  const { passage } = view;
+  const section = element("section", undefined, "version-comparison");
+  const information = element("p", "Original passage version.", "citation");
+  const comparison = element("div");
+  const status = element("p", "", "annotation-status");
+  status.setAttribute("role", "status");
+  status.textContent = passage.currentPassageId === null ? "This passage has no current version." : "";
+  const compare = action("Compare with current passage", async () => {
+    compare.disabled = true;
+    status.textContent = "Loading current passage…";
+    try {
+      const original = await readApi(`/api/v1/passages/${encodeURIComponent(passage.citation.passageId)}`);
+      if (original.currentPassageId === null) {
+        comparison.replaceChildren();
+        status.textContent = "This passage has no current version.";
+        return;
+      }
+      const current = await readApi(`/api/v1/passages/${encodeURIComponent(original.currentPassageId)}`);
+      if (current.currentPassageId !== original.currentPassageId) {
+        comparison.replaceChildren();
+        status.textContent = "The current passage changed. Try comparison again.";
+        return;
+      }
+      const heading = element("h4", `Current version · Passage ${current.citation.passageNumber}`);
+      comparison.replaceChildren(heading, element("p", current.text, "comparison-text"));
+      status.textContent = "";
+    } catch {
+      comparison.replaceChildren();
+      status.textContent = "The current version could not be loaded. The original remains available.";
+    } finally {
+      compare.disabled = false;
+    }
+  });
+  compare.hidden = passage.currentPassageId === null;
+  section.append(information, compare, status, comparison);
+  return section;
+}
+
+function focusAnnotation(id) {
+  const target = passageViews.map((view) => view.anchorNodes.get(id)).find(Boolean);
+  if (target) {
+    target.tabIndex = -1;
+    target.focus();
+    target.scrollIntoView({ block: "nearest" });
+  } else {
+    readerStatus.textContent = "The saved anchor is unavailable in this passage.";
+  }
+}
+
 function renderPassage(passage, activePassageId) {
   const article = element("article", undefined, "passage");
   const active = passage.citation.passageId === activePassageId;
@@ -181,25 +532,31 @@ function renderPassage(passage, activePassageId) {
   actions.append(link, action("Copy passage", () => copyText(passage.text, "Passage copied.", status)));
   header.append(heading, actions);
   const body = element("p", undefined, "passage-text");
-  const sourceSpans = [];
-  let offset = 0;
-  for (const span of passage.spans) {
-    body.append(document.createTextNode(passage.text.slice(offset, span.start)));
-    const source = element("span", passage.text.slice(span.start, span.end));
-    source.dataset.spanId = span.spanId;
-    body.append(source);
-    sourceSpans.push(source);
-    offset = span.end;
-  }
-  body.append(document.createTextNode(passage.text.slice(offset)));
+  const annotationStatus = element("p", "", "annotation-status");
+  annotationStatus.setAttribute("role", "status");
+  const view = {
+    article, body, passage, annotationStatus,
+    sourceSpans: [],
+    anchorNodes: new Map(),
+    annotationList: element("ul", undefined, "passage-annotations"),
+  };
+  renderAnnotations(view);
   article.append(header, body);
-  if (sourceSpans.length) article.append(spanControls(sourceSpans, status));
-  article.append(status);
-  return article;
+  if (view.sourceSpans.length) article.append(spanControls(view.sourceSpans, status));
+  article.append(status, annotationStatus, view.annotationList);
+  const annotate = action("Annotate selection", () => captureForEditor(view));
+  annotate.addEventListener("pointerdown", (event) => event.preventDefault());
+  const historical = Object.hasOwn(passage, "currentPassageId")
+    && passage.currentPassageId !== passage.citation.passageId;
+  if (historical) article.append(historicalComparison(view));
+  else actions.append(annotate);
+  return view;
 }
 
-async function readPassages(load, activePassageId, focusPassage) {
+async function readPassages(load, activePassageId, focusPassage, annotationId) {
   const request = ++readerRequest;
+  if (editor.open) editor.close();
+  passageViews = [];
   readerHeading.textContent = "Sermon reader";
   readerDate.hidden = true;
   passageList.replaceChildren();
@@ -211,8 +568,16 @@ async function readPassages(load, activePassageId, focusPassage) {
     readerDate.textContent = dateCode;
     readerDate.hidden = false;
     readerStatus.textContent = passages.length ? "" : "This sermon has no passages.";
-    const articles = passages.map((passage) => renderPassage(passage, activePassageId));
+    passageViews = passages.map((passage) => renderPassage(passage, activePassageId));
+    const articles = passageViews.map((view) => view.article);
     passageList.replaceChildren(...articles);
+    void loadAnnotations().then(() => {
+      if (request === readerRequest && annotationId) focusAnnotation(annotationId);
+    }).catch(() => {
+      if (request === readerRequest) passageViews.forEach((view) => {
+        view.annotationStatus.textContent = "Saved annotations could not be loaded.";
+      });
+    });
     if (focusPassage) {
       const active = articles.find((article) => article.dataset.active === "true") ?? readerHeading;
       active.focus({ preventScroll: true });
@@ -248,11 +613,14 @@ function openCitation(citation) {
 }
 
 function openLocation() {
-  const id = new URLSearchParams(location.search).get("passage");
+  const params = new URLSearchParams(location.search);
+  const id = params.get("passage");
   if (id !== null) {
-    void readPassages(() => readExactPassage(id), id, false);
+    void readPassages(() => readExactPassage(id), id, false, params.get("annotation"));
   } else {
     readerRequest++;
+    if (editor.open) editor.close();
+    passageViews = [];
     readerHeading.textContent = "Sermon reader";
     readerDate.hidden = true;
     passageList.replaceChildren();
