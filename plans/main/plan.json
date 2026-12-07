@@ -41,7 +41,7 @@
       "scope": "M",
       "title": "Build a Python MessageHub fetcher",
       "requires": [],
-      "complete": false
+      "complete": true
     },
     {
       "id": "T1",
