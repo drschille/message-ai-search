@@ -22,12 +22,17 @@ The API SHALL treat `sermonId` and `passageId` as opaque strings and preserve th
 - **THEN** the sermon ID, passage ID, and passage text still resolve
 
 ### Requirement: Read sermons and passages
-`GET /api/v1/sermons/{sermonId}` SHALL return sermon metadata and passages in reading order. `GET /api/v1/passages/{passageId}` SHALL return a passage's exact canonical text and structured citation.
+`GET /api/v1/sermons/{sermonId}` SHALL return sermon metadata and current passages in reading order. `GET /api/v1/passages/{passageId}` SHALL return a passage's exact canonical text and structured citation, including for superseded passage IDs.
 
 #### Scenario: Follow a search citation
-- **WHEN** a client retrieves the cited passage ID
+- **WHEN** a client retrieves the cited passage ID from a current search result before the corpus changes
 - **THEN** the response exposes the full passage text and the same citation fields used in search
 - **AND** the corresponding sermon response includes that passage in context
+
+#### Scenario: Open a citation after a transcript correction
+- **WHEN** a client retrieves a superseded passage ID after a correction
+- **THEN** the passage response returns 200 with the original text, citation, and ordered spans
+- **AND** the sermon response contains the corrected text under the new passage ID
 
 ### Requirement: Return ordered source spans
 Each readable passage SHALL include ordered spans with an opaque `spanId` and half-open UTF-16 offsets into the canonical text. Import SHALL preserve MessageHub U+001F span boundaries. A following CR SHALL produce a display newline. Canonical text SHALL omit the source separator controls. Unchanged passages and span boundaries SHALL retain their span IDs upon reimport.
@@ -38,12 +43,16 @@ Each readable passage SHALL include ordered spans with an opaque `spanId` and ha
 - **AND** the span still resolves by ID after an unchanged reimport
 
 ### Requirement: Search with phrases and ranked snippets
-`GET /api/v1/search` SHALL accept a nonblank `q` containing words joined by implicit AND and double-quoted contiguous phrases. Matching SHALL be case-insensitive. Each result SHALL include a plain-text snippet and structured citation, with one result per passage in descending relevance and ties ordered by passage ID ascending.
+`GET /api/v1/search` SHALL search only current passages and accept a nonblank `q` containing words joined by implicit AND and double-quoted contiguous phrases. Matching SHALL be case-insensitive. Each result SHALL include a plain-text snippet and structured citation, with one result per passage in descending relevance and ties ordered by passage ID ascending.
 
 #### Scenario: Search for a quoted phrase
 - **WHEN** a query includes a quoted phrase
 - **THEN** each result contains that contiguous token sequence in the passage
 - **AND** its snippet includes a match without HTML markup
+
+#### Scenario: Search a passage after correction
+- **WHEN** a query matches both the current and superseded versions of the same passage
+- **THEN** the result for that passage uses the current text and cites the current ID
 
 ### Requirement: Page search results
 Search SHALL accept `limit` from 1 through 100, defaulting to 20, and a nonnegative `offset`, defaulting to 0. The response SHALL include `items`, `limit`, `offset`, and nullable `nextOffset`. Pagination SHALL preserve the ranked order for an unchanged index.

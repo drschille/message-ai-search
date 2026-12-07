@@ -72,7 +72,7 @@
       "requires": [
         "T2"
       ],
-      "complete": false
+      "complete": true
     },
     {
       "id": "T4",
