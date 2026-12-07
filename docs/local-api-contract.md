@@ -9,7 +9,7 @@ The service binds to `127.0.0.1:8987` by default. The browser and API share an o
 | GET /api/v1/sermons/{sermonId} | 200 with metadata and ordered passages |
 | GET /api/v1/passages/{passageId} | 200 with canonical text, citation, and ordered spans |
 | POST /api/v1/annotations | 201 with stored annotation |
-| GET /api/v1/annotations | 200 with an array, optionally filtered by `passageId` |
+| GET /api/v1/annotations | 200 with an array, optionally filtered by `passageId` and ordered by `sort=created` or `sort=sermon` |
 | PATCH /api/v1/annotations/{annotationId} | 200 with updated annotation |
 | DELETE /api/v1/annotations/{annotationId} | 204 with an empty body |
 
@@ -19,8 +19,8 @@ The service binds to `127.0.0.1:8987` by default. The browser and API share an o
 - A sermon contains `sermonId`, `title`, `dateCode`, and a `passages` array in reading order. Each passage contains `text`, `citation`, and an ordered `spans` array.
 - Each span has an opaque string `spanId` scoped to its passage and integer `start` and `end` offsets into `text`. Offsets are zero-based, half-open UTF-16 code units. Unchanged text and boundaries retain span IDs. MessageHub U+001F separates spans. A following CR becomes a newline. Copying a span returns only its canonical text slice.
 - Search requires nonblank `q`. It matches case-insensitively with implicit AND between words and contiguous phrases in double quotes. Other punctuation separates tokens. Results contain a plain-text `snippet` and `citation`, one per passage, ordered by relevance then by ascending passage ID. Integer `limit` ranges from 1 to 100 and defaults to 20. Integer `offset` defaults to zero and must be nonnegative. The response includes `items`, `limit`, `offset`, and nullable `nextOffset`. Restart paging after the corpus changes.
-- Annotation creation takes `passageId`, `anchor`, `kind`, `body`, and `color`. A span anchor uses `{"type":"span","spanId":"…"}`. A range anchor uses `{"type":"range","start":0,"end":4,"quote":"…"}` with nonempty, in-bounds UTF-16 offsets on Unicode scalar boundaries and an exact quote. Span IDs must belong to the passage.
-- A `note` has a nonblank string body and null color. A `highlight` has a null body and a string color in `#RRGGBB` format. The response adds an opaque string `annotationId` and UTC timestamps `createdAt` and `updatedAt`. PATCH accepts `anchor`, `body`, and `color` and validates the merged record. Identity, kind, passage, and creation time are immutable. Lists sort by creation time and then ID.
+- Annotation creation takes `passageId`, `anchor`, `kind`, `body`, and `color`. A span anchor uses `{"type":"span","spanId":"…"}`. A range anchor uses `{"type":"range","start":0,"end":4,"quote":"…"}` with nonempty, in-bounds UTF-16 offsets on Unicode scalar boundaries and an exact quote. Span IDs must belong to the passage. New annotations can target only the current passage version. Existing annotations remain attached to their original version after a correction.
+- A `note` has a nonblank string body and null color. A `highlight` has a null body and a string color in `#RRGGBB` format. The response adds an opaque string `annotationId` and UTC timestamps `createdAt` and `updatedAt`. PATCH accepts `anchor`, `body`, and `color` and validates the merged record. Identity, kind, passage, and creation time are immutable. Lists default to `sort=created`, ordered by creation time ascending then ID. `sort=sermon` orders by sermon title ascending, passage number ascending, creation time, then ID.
 
 ## Errors
 

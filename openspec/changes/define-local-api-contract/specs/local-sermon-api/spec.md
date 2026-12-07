@@ -65,7 +65,7 @@ Annotations SHALL reference a passage and use either a `span` anchor with a `spa
 - **THEN** the service returns 422 with code `invalid_anchor` and persists no change
 
 ### Requirement: Manage local annotations
-The service SHALL support POST and GET on `/api/v1/annotations` and PATCH and DELETE on `/api/v1/annotations/{annotationId}`. An annotation SHALL include its ID, passage ID, anchor, kind (`note` or `highlight`), body, color, and UTC creation and update timestamps. Listing SHALL support filtering by passage ID.
+The service SHALL support POST and GET on `/api/v1/annotations` and PATCH and DELETE on `/api/v1/annotations/{annotationId}`. An annotation SHALL include its ID, passage ID, anchor, kind (`note` or `highlight`), body, color, and UTC creation and update timestamps. Listing SHALL support filtering by passage ID and ordering by creation time or by sermon title and passage number. The default order SHALL be creation time ascending, with annotation ID as a tie-breaker. Sermon/paragraph order SHALL use sermon title ascending, passage number ascending, then creation time and annotation ID.
 
 #### Scenario: Create and edit a note
 - **WHEN** a client submits a valid note with a nonblank body
