@@ -18,11 +18,13 @@
       <form id="search-form" role="search">
         <label for="query" class="visually-hidden">Search terms</label>
         <div class="search-input">
-          <input id="query" name="q" type="search" required placeholder="Search the text" autocomplete="off">
+          <input id="query" name="q" type="search" required placeholder="Search sermon text" autocomplete="off" aria-describedby="search-hint">
           <button class="primary" type="submit">Search</button>
         </div>
       </form>
-      <p class="hint">Use double quotes to search for an exact phrase.</p>
+      <p id="search-hint" class="hint">Use double quotes to search for an exact phrase.</p>
+    </section>
+    <div class="search-results">
       <p id="search-status" role="status"></p>
       <ol id="results" class="results" aria-label="Search results"></ol>
       <div id="pagination" class="pagination" hidden>
@@ -34,13 +36,13 @@
         <p id="saved-status" role="status"></p>
         <ul class="saved-annotations-list"></ul>
       </details>
-    </section>
-    <section class="reader" aria-labelledby="reader-heading">
+    </div>
+    <section class="reader" aria-labelledby="reader-heading" hidden>
       <header class="reader-header">
         <p id="reader-date" class="date" hidden></p>
         <h2 id="reader-heading" tabindex="-1">Sermon reader</h2>
       </header>
-      <p id="reader-status" role="status">Open a search result to read the sermon.</p>
+      <p id="reader-status" role="status"></p>
       <div id="passages"></div>
     </section>
   </main>

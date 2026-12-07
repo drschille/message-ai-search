@@ -6,6 +6,7 @@ const pagination = document.querySelector("#pagination");
 const previous = document.querySelector("#previous");
 const next = document.querySelector("#next");
 const PAGE_SIZE = 10;
+const reader = document.querySelector(".reader");
 const readerHeading = document.querySelector("#reader-heading");
 const readerDate = document.querySelector("#reader-date");
 const readerStatus = document.querySelector("#reader-status");
@@ -557,10 +558,12 @@ async function readPassages(load, activePassageId, focusPassage, annotationId) {
   const request = ++readerRequest;
   if (editor.open) editor.close();
   passageViews = [];
+  reader.hidden = false;
   readerHeading.textContent = "Sermon reader";
   readerDate.hidden = true;
   passageList.replaceChildren();
   readerStatus.textContent = "Loading passage…";
+  if (focusPassage) readerHeading.focus();
   try {
     const { title, dateCode, passages } = await load();
     if (request !== readerRequest) return;
@@ -619,12 +622,15 @@ function openLocation() {
     void readPassages(() => readExactPassage(id), id, false, params.get("annotation"));
   } else {
     readerRequest++;
+    const restoreSearchFocus = reader.contains(document.activeElement) || editor.open;
     if (editor.open) editor.close();
     passageViews = [];
+    reader.hidden = true;
     readerHeading.textContent = "Sermon reader";
     readerDate.hidden = true;
     passageList.replaceChildren();
-    readerStatus.textContent = "Open a search result to read the sermon.";
+    readerStatus.textContent = "";
+    if (restoreSearchFocus) queryInput.focus();
   }
 }
 

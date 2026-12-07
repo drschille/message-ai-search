@@ -31,6 +31,8 @@ try {
       return actualFetch(path, options);
     };
   `);
+  assert.equal(await value("document.querySelector('.reader').hidden"), true);
+  assert.equal(await value("document.querySelector('#search-status').textContent"), "");
   await value("window.blockNext = true");
   await submit('"keep watch" &');
   assert.equal(await value("document.querySelector('#search-status').textContent"), "Searching…");
@@ -66,6 +68,7 @@ try {
   await submit("listen");
   await until("document.querySelectorAll('#results li').length === 10");
   await value("window.blockNext = true; document.querySelector('#results a[href*=patience]').click(); true");
+  assert.equal(await value("document.querySelector('.reader').hidden"), false);
   assert.equal(await value("document.querySelector('#reader-status').textContent"), "Loading passage…");
   await value("document.querySelector('#results a[href*=watch]').click(); true");
   await until("document.querySelectorAll('#passages article').length === 2");
@@ -105,6 +108,11 @@ try {
   const current = await open(currentHref);
   await until("document.querySelector('.passage-text')?.textContent === 'Listen before you reply.'", current);
   console.log("PASS search result passage link opens in a fresh tab");
+  await value("history.go(-2); true");
+  await until("document.querySelector('.reader').hidden");
+  assert.equal(await value("document.querySelector('#results li') !== null"), true);
+  assert.equal(await value("document.activeElement.id"), "query");
+  console.log("PASS returning to search preserves results and restores search focus");
 } finally {
   fixture.kill();
   await close();
