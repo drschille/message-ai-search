@@ -1,0 +1,198 @@
+{
+  "project": {
+    "name": "Message Search",
+    "title": "Message Search MVP"
+  },
+  "areas": [
+    {
+      "label": "Corpus sourcing and import",
+      "color": "#60A5FA"
+    },
+    {
+      "label": "Rust storage and search",
+      "color": "#34D399"
+    },
+    {
+      "label": "Local HTTP API",
+      "color": "#FBBF24"
+    },
+    {
+      "label": "Browser interface",
+      "color": "#F472B6"
+    },
+    {
+      "label": "Agent skill",
+      "color": "#A78BFA"
+    }
+  ],
+  "waves": [
+    "MessageHub fetcher",
+    "Corpus and contracts",
+    "Storage and client foundations",
+    "Import and local API",
+    "Connect the user workflows",
+    "MVP acceptance"
+  ],
+  "tasks": [
+    {
+      "id": "T0",
+      "wave": 1,
+      "area": "Corpus sourcing and import",
+      "scope": "M",
+      "title": "Build a Python MessageHub fetcher",
+      "description": "Fetch the English sermon inventory and each dateCode’s combined KJV response as raw JSON. Support resuming failed downloads and an explicit certificate-bypass option scoped to MessageHub requests.",
+      "criteria": "- Fixture tests cover inventory and sermon downloads, failed downloads, and resume.\n- Run a small live sample and verify that the saved responses parse as JSON.\n- Certificate verification is enabled by default and the opt-in is limited to MessageHub requests.",
+      "requires": [],
+      "notes": "Inventory: https://search.messagehub.info/api/languages/en/sermons\n\nSermons: https://search.messagehub.info/api/languages/en/sermons/{dateCode}/combined/KJV"
+    },
+    {
+      "id": "T1",
+      "wave": 2,
+      "area": "Corpus sourcing and import",
+      "scope": "M",
+      "title": "Evaluate English corpus sources",
+      "description": "Compare candidate sources and document coverage, edition differences, and permission for local indexing and serving excerpts to agents.",
+      "criteria": "- Record a source decision and a coverage baseline, or document the unresolved gap that blocks T5.",
+      "requires": [
+        "T0"
+      ]
+    },
+    {
+      "id": "T2",
+      "wave": 2,
+      "area": "Rust storage and search",
+      "scope": "M",
+      "title": "Define shared data and API contracts",
+      "description": "Specify sermon and passage IDs, citation fields, text-range anchors, search and pagination behavior, annotation fields, API errors, and loopback defaults.",
+      "criteria": "- Publish example payloads for search, reading, and annotation workflows.",
+      "requires": []
+    },
+    {
+      "id": "T3",
+      "wave": 3,
+      "area": "Rust storage and search",
+      "scope": "M",
+      "title": "Build the Rust service and FTS5 read store",
+      "description": "Add migrations, passage indexing, ranked search with snippets, and sermon retrieval.",
+      "criteria": "- Fixture tests cover phrases, ranking, pagination, and empty results.",
+      "requires": [
+        "T2"
+      ]
+    },
+    {
+      "id": "T4",
+      "wave": 3,
+      "area": "Rust storage and search",
+      "scope": "M",
+      "title": "Build the annotation store",
+      "description": "Persist the local user's notes and highlights, validate text anchors against their target passages, and expose create, list, edit, and delete operations.",
+      "criteria": "- Tests verify persistence across reopen and rejection of invalid ranges.",
+      "requires": [
+        "T2"
+      ]
+    },
+    {
+      "id": "T6",
+      "wave": 3,
+      "area": "Browser interface",
+      "scope": "M",
+      "title": "Build the browser search and reader",
+      "description": "Implement the search and reading flow against fixture responses.",
+      "criteria": "- Verify snippets, passage deep links, and loading, empty, and error states.",
+      "requires": [
+        "T2"
+      ]
+    },
+    {
+      "id": "T7",
+      "wave": 3,
+      "area": "Agent skill",
+      "scope": "M",
+      "title": "Draft the downloadable agent skill",
+      "description": "Document local setup, search and retrieval workflows, annotation commands, and a structured answer format.",
+      "criteria": "- Include example questions and expected responses with claims, sermon citations, and uncertainty when evidence is missing.",
+      "requires": [
+        "T2"
+      ]
+    },
+    {
+      "id": "T5",
+      "wave": 4,
+      "area": "Corpus sourcing and import",
+      "scope": "M",
+      "title": "Import and reconcile the English corpus",
+      "description": "Build a repeatable importer for the approved source and reconcile the results against the baseline.",
+      "criteria": "- Report imported sermons, duplicates, and gaps.\n- A repeat import preserves passage IDs for unchanged content and avoids duplicate records.",
+      "requires": [
+        "T1",
+        "T3"
+      ]
+    },
+    {
+      "id": "T8",
+      "wave": 4,
+      "area": "Local HTTP API",
+      "scope": "M",
+      "title": "Expose search and sermon retrieval",
+      "description": "Implement the loopback service's health, search, and sermon or passage endpoints.",
+      "criteria": "- Check response contracts and citation resolution over HTTP.",
+      "requires": [
+        "T3"
+      ]
+    },
+    {
+      "id": "T9",
+      "wave": 4,
+      "area": "Local HTTP API",
+      "scope": "M",
+      "title": "Expose note and highlight operations",
+      "description": "Implement annotation routes in a separate module so the API tasks can proceed independently.",
+      "criteria": "- Verify CRUD, invalid anchors, and missing resources over HTTP.",
+      "requires": [
+        "T4"
+      ]
+    },
+    {
+      "id": "T10",
+      "wave": 5,
+      "area": "Browser interface",
+      "scope": "M",
+      "title": "Connect the browser and complete annotations",
+      "description": "Serve the browser from the local backend, connect live search and reading, and implement selection-based highlighting plus note creation, editing, deletion, and revisit.",
+      "criteria": "- Verify that saved annotations reappear after reopening the reader.",
+      "requires": [
+        "T6",
+        "T8",
+        "T9"
+      ]
+    },
+    {
+      "id": "T11",
+      "wave": 5,
+      "area": "Agent skill",
+      "scope": "M",
+      "title": "Publish and verify the agent skill locally",
+      "description": "Serve the skill as a download from the local application and exercise its setup and documented workflows against a running service.",
+      "criteria": "- Verify that sample answers cite resolvable passages and handle missing evidence.",
+      "requires": [
+        "T7",
+        "T8",
+        "T9"
+      ]
+    },
+    {
+      "id": "T12",
+      "wave": 6,
+      "area": "Agent skill",
+      "scope": "S",
+      "title": "Verify a complete local run",
+      "description": "Start from a fresh database and run the import, search, citation, and annotation workflows.",
+      "criteria": "- Check the import report against the agreed corpus inventory.\n- Verify search, citation resolution, and a browser-to-API annotation round trip across a restart.",
+      "requires": [
+        "T5",
+        "T10",
+        "T11"
+      ]
+    }
+  ]
+}

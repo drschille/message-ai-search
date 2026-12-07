@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Execution plan</title>
+<link rel="stylesheet" href="dependency-graph.css">
+<!-- Phosphor Icons Regular (MIT), embedded so the board needs no icon runtime. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-activity" viewBox="0 0 256 256"><path d="M240,128a8,8,0,0,1-8,8H204.94l-37.78,75.58A8,8,0,0,1,160,216h-.4a8,8,0,0,1-7.08-5.14L95.35,60.76,63.28,131.31A8,8,0,0,1,56,136H24a8,8,0,0,1,0-16H50.85L88.72,36.69a8,8,0,0,1,14.76.46l57.51,151,31.85-63.71A8,8,0,0,1,200,120h32A8,8,0,0,1,240,128Z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 256 256"><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 256 256"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM40,56H80V200H40ZM216,200H96V56H216V200Z"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 256 256"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 256 256"><path d="M232,64a32,32,0,1,0-40,31v17a8,8,0,0,1-8,8H96a23.84,23.84,0,0,0-8,1.38V95a32,32,0,1,0-16,0v66a32,32,0,1,0,16,0V144a8,8,0,0,1,8-8h88a24,24,0,0,0,24-24V95A32.06,32.06,0,0,0,232,64ZM64,64A16,16,0,1,1,80,80,16,16,0,0,1,64,64ZM96,192a16,16,0,1,1-16-16A16,16,0,0,1,96,192ZM200,80a16,16,0,1,1,16-16A16,16,0,0,1,200,80Z"/></symbol>
+</svg>
+<header class="masthead">
+  <div class="topbar">
+    <div class="brand"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span id="project-name">Execution plan</span> <span class="workspace" id="project-workspace" hidden></span></div>
+    <a class="overview" id="project-overview" hidden href="PROJECT-OVERVIEW.md">Project overview <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  </div>
+  <div class="hero">
+    <div class="hero-intro">
+      <p class="eyebrow">Delivery plan</p>
+      <h1 id="project-title">Execution plan</h1>
+      <p class="description" id="project-description" hidden></p>
+    </div>
+    <section id="progress-panel" class="progress-panel" hidden aria-labelledby="progress-label">
+      <div class="progress-label"><span id="progress-label">Progress</span><strong id="percent"></strong></div>
+      <progress id="progress" aria-labelledby="progress-label" aria-describedby="summary"></progress>
+      <div class="progress-counts"><p id="summary"></p><p id="ready-count"></p></div>
+    </section>
+  </div>
+  <div id="work-areas" class="work-areas" hidden>
+    <span class="legend-label" id="legend-label">Work areas</span>
+    <ul class="legend" id="legend" aria-labelledby="legend-label"></ul>
+  </div>
+</header>
+<section id="file-view" aria-labelledby="file-title" hidden>
+  <h2 id="file-title">Open the project plan</h2>
+  <p>Run <code>python3 serve.py --project-dir /path/to/plan</code> and open the address it prints.</p>
+</section>
+<main id="plan-view" aria-labelledby="board-title" hidden>
+  <div class="board-bar">
+    <div>
+      <h2 id="board-title">Execution waves</h2>
+      <p id="selection" role="status">Select a task to trace its prerequisites and dependents.</p>
+    </div>
+    <div class="toolbar">
+      <input id="import-file" type="file" accept=".json,application/json" hidden>
+      <button class="control" id="start-import" type="button" disabled>Import browser progress</button>
+      <button class="control" id="reload" type="button">Reload plan</button>
+      <button class="control" id="reset" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Reset selection</button>
+      <button class="control" id="details" type="button" aria-controls="drawer" disabled><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg>Task details</button>
+    </div>
+  </div>
+  <p class="plan-message" id="plan-message" role="status">Loading plan…</p>
+  <p class="plan-message" id="live-message" role="status" hidden></p>
+  <div id="track" tabindex="0" role="region" aria-label="Task board, scroll horizontally">
+    <div id="board"><svg id="edges" aria-hidden="true"></svg></div>
+  </div>
+</main>
+<dialog id="drawer" aria-labelledby="detail-title">
+  <div class="dialog-top">
+    <p class="dialog-context" id="detail-context"></p>
+    <div class="dialog-actions">
+      <button class="icon-button" id="start-edit" type="button" aria-label="Edit task" title="Edit task"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+      <form method="dialog"><button class="icon-button" id="close-details" aria-label="Close task details" title="Close task details" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    </div>
+  </div>
+  <h2 id="detail-title"></h2>
+  <div class="detail-meta"><span class="detail-status" id="detail-status"></span><p id="detail-meta"></p></div>
+  <div class="detail-body">
+    <section id="description-section" hidden><h3>Description</h3><div id="description"></div></section>
+    <section><h3>Acceptance criteria</h3><div id="criteria"></div></section>
+    <section id="notes-section"><h3>Domain notes</h3><div id="notes"></div></section>
+  </div>
+</dialog>
+<dialog id="editor" aria-labelledby="edit-title">
+  <div class="dialog-top">
+    <p class="dialog-context" id="edit-context"></p>
+    <button class="icon-button" id="close-edit" type="button" aria-label="Close editor" title="Close editor"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <h2 id="edit-title">Edit task</h2>
+  <p class="detail-meta" id="edit-meta"></p>
+  <form id="edit-form">
+    <div class="edit-fields">
+      <label id="task-title-field">Task title<input id="task-title" maxlength="8192" required autofocus></label>
+      <label>Effort
+        <select id="task-scope">
+          <option value="S">S — Small</option>
+          <option value="M">M — Medium</option>
+          <option value="L">L — Large</option>
+        </select>
+      </label>
+      <label id="task-description-field" hidden>Description<textarea id="task-description" maxlength="8192"></textarea></label>
+      <label>Acceptance criteria<textarea id="task-criteria" maxlength="8192" required></textarea></label>
+      <label>Domain notes<textarea id="task-notes" maxlength="8192"></textarea></label>
+    </div>
+    <p class="edit-message" id="edit-message" role="status" hidden></p>
+    <section id="edit-conflict" class="detail-body" aria-labelledby="edit-conflict-title" hidden>
+      <h3 id="edit-conflict-title">The saved task changed</h3>
+      <p id="edit-conflict-copy" role="status"></p>
+      <div id="edit-saved-values"></div>
+      <button class="control" id="acknowledge-edit" type="button">Keep draft over these saved values</button>
+    </section>
+    <div class="edit-footer">
+      <label class="edit-complete" id="task-complete-field"><input class="complete" id="task-complete" type="checkbox"> Mark as complete</label>
+      <div class="dialog-actions">
+        <button class="control" id="cancel-edit" type="button">Cancel</button>
+        <button class="control" id="edit-reload" type="button" hidden>Reload saved plan</button>
+        <button class="control primary" id="save-edit" type="submit">Save changes</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<dialog id="import-dialog" aria-labelledby="import-title">
+  <h2 id="import-title">Review imported changes</h2>
+  <p>Select which imported values should replace the saved project values.</p>
+  <form id="import-form">
+    <div id="import-changes"></div>
+    <p class="edit-message" id="import-message" role="status" hidden></p>
+    <div class="dialog-actions">
+      <button class="control" id="cancel-import" type="button">Cancel</button>
+      <button class="control primary" id="save-import" type="submit" disabled>Apply selected changes</button>
+    </div>
+  </form>
+</dialog>
+<script src="dependency-graph.js" defer></script>
+</html>

@@ -1,0 +1,185 @@
+{
+  "project": {
+    "name": "Message Search",
+    "title": "Message Search MVP"
+  },
+  "areas": [
+    {
+      "label": "Corpus sourcing and import",
+      "color": "#60A5FA"
+    },
+    {
+      "label": "Rust storage and search",
+      "color": "#34D399"
+    },
+    {
+      "label": "Local HTTP API",
+      "color": "#FBBF24"
+    },
+    {
+      "label": "Browser interface",
+      "color": "#F472B6"
+    },
+    {
+      "label": "Agent skill",
+      "color": "#A78BFA"
+    }
+  ],
+  "waves": [
+    "MessageHub fetcher",
+    "Corpus and contracts",
+    "Storage and client foundations",
+    "Import and local API",
+    "Connect the user workflows",
+    "MVP acceptance"
+  ],
+  "tasks": [
+    {
+      "id": "T0",
+      "wave": 1,
+      "area": "Corpus sourcing and import",
+      "scope": "M",
+      "title": "Build a Python MessageHub fetcher",
+      "requires": [],
+      "complete": false
+    },
+    {
+      "id": "T1",
+      "wave": 2,
+      "area": "Corpus sourcing and import",
+      "scope": "M",
+      "title": "Evaluate English corpus sources",
+      "requires": [
+        "T0"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T2",
+      "wave": 2,
+      "area": "Rust storage and search",
+      "scope": "M",
+      "title": "Define shared data and API contracts",
+      "requires": [],
+      "complete": false
+    },
+    {
+      "id": "T3",
+      "wave": 3,
+      "area": "Rust storage and search",
+      "scope": "M",
+      "title": "Build the Rust service and FTS5 read store",
+      "requires": [
+        "T2"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T4",
+      "wave": 3,
+      "area": "Rust storage and search",
+      "scope": "M",
+      "title": "Build the annotation store",
+      "requires": [
+        "T2"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T6",
+      "wave": 3,
+      "area": "Browser interface",
+      "scope": "M",
+      "title": "Build the browser search and reader",
+      "requires": [
+        "T2"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T7",
+      "wave": 3,
+      "area": "Agent skill",
+      "scope": "M",
+      "title": "Draft the downloadable agent skill",
+      "requires": [
+        "T2"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T5",
+      "wave": 4,
+      "area": "Corpus sourcing and import",
+      "scope": "M",
+      "title": "Import and reconcile the English corpus",
+      "requires": [
+        "T1",
+        "T3"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T8",
+      "wave": 4,
+      "area": "Local HTTP API",
+      "scope": "M",
+      "title": "Expose search and sermon retrieval",
+      "requires": [
+        "T3"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T9",
+      "wave": 4,
+      "area": "Local HTTP API",
+      "scope": "M",
+      "title": "Expose note and highlight operations",
+      "requires": [
+        "T4"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T10",
+      "wave": 5,
+      "area": "Browser interface",
+      "scope": "M",
+      "title": "Connect the browser and complete annotations",
+      "requires": [
+        "T6",
+        "T8",
+        "T9"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T11",
+      "wave": 5,
+      "area": "Agent skill",
+      "scope": "M",
+      "title": "Publish and verify the agent skill locally",
+      "requires": [
+        "T7",
+        "T8",
+        "T9"
+      ],
+      "complete": false
+    },
+    {
+      "id": "T12",
+      "wave": 6,
+      "area": "Agent skill",
+      "scope": "S",
+      "title": "Verify a complete local run",
+      "requires": [
+        "T5",
+        "T10",
+        "T11"
+      ],
+      "complete": false
+    }
+  ],
+  "version": 1
+}
