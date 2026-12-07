@@ -1,0 +1,57 @@
+# Spec Delta
+
+## Purpose
+
+Provides a portable agent skill that guides compatible agents through sermon search, citation reading, and local annotation workflows using the documented API contract.
+
+## ADDED Requirements
+
+### Requirement: Guide agents through supported sermon workflows
+The downloadable skill SHALL describe API workflows using only routes and payloads defined by Local sermon API v1.
+
+#### Scenario: Search and open a result
+- **WHEN** an agent follows the skill to search for sermons
+- **THEN** it checks local service readiness, submits a supported search request, and opens a result using its opaque passage ID
+
+### Requirement: Demonstrate evidence-grounded answers
+The skill SHALL include worked questions and expected answers that pair supported claims with verified sermon citations and state uncertainty when retrieved evidence is insufficient.
+
+#### Scenario: Answer from a verified passage
+- **WHEN** a retrieved passage supports an answer
+- **THEN** the example opens the exact passage by ID before citing it and includes the sermon title, date code, passage number, and opaque passage ID
+- **AND** the answer distinguishes direct quotes from inferences
+
+#### Scenario: Search provides insufficient evidence
+- **WHEN** a successful search yields no passages that substantiate the claim
+- **THEN** the example states what could not be verified and supplies no citation for the unsupported claim
+
+### Requirement: Install from a self-contained package
+The skill package SHALL include a top-level `SKILL.md`, the API reference and examples it uses, and installation and invocation instructions for at least one named local host.
+
+#### Scenario: Install from a clean extraction
+- **WHEN** a user follows the documented steps from a fresh extraction outside the source checkout
+- **THEN** the named host can discover and invoke the skill, and the bundled references resolve locally
+
+### Requirement: Preserve citation and selection semantics
+The downloadable skill SHALL explain opaque citation IDs, ordered spans, and zero-based half-open UTF-16 offsets, including exact quote validation for range anchors.
+
+#### Scenario: Create an annotation on selected text
+- **WHEN** an agent creates a range annotation based on passage text
+- **THEN** it uses UTF-16 offsets on Unicode scalar boundaries and supplies the exact selected quote
+
+#### Scenario: Revisit an annotation after a correction
+- **WHEN** a transcript correction supersedes an annotated passage
+- **THEN** the skill directs the agent to resolve the saved citation and anchor against the original passage ID
+- **AND** any user-requested new annotation on the corrected text uses a fresh anchor calculated from the current passage
+
+### Requirement: Explain local service constraints and failures
+The downloadable skill SHALL document the default loopback origin, health check, and standard API error handling so the agent can identify an unavailable service and interpret request failures.
+
+#### Scenario: Service is unavailable
+- **WHEN** the health check reports an unavailable service
+- **THEN** the agent reports that local service readiness is required and does not claim that a search or annotation succeeded
+
+#### Scenario: An annotation creation request times out
+- **WHEN** the agent cannot tell whether a create request reached the service
+- **THEN** the agent treats the outcome as unknown and checks the target passage's saved annotations before considering a retry
+- **AND** it reports uncertainty if the outcome cannot be established
