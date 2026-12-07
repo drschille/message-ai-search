@@ -47,3 +47,14 @@ jq '
 **Source decision for the local proof of concept.** Use MessageHub’s English transcript, dateCodes, and passage enumeration. Reconcile T5 against the 1,204 date-coded entries from the 2026-12-07 snapshot using the checksum and counting rule above. VGR supplied comparison material for T1.
 
 **Written permission.** The project will request written permission from MessageHub later for local storage and indexing and for serving excerpts to agents. The project is proceeding with the proof of concept with the permission request deferred. [MessageHub operator contact](https://messagehub.info/privacy/).
+
+## T5 import verification
+
+Use the saved inventory whose checksum is listed above for the pinned 1,204-sermon comparison. From the repository root, run:
+
+```sh
+shasum -a 256 data/messagehub-first-five/inventory.json
+cargo run --bin import-messagehub -- data/messagehub-first-five /tmp/messagehub-t5.sqlite > /tmp/messagehub-t5-report.json
+```
+
+The local five-sermon sample produced 331 searchable passages, 1,199 missing sermon files, and 10 excluded book chapters. It reported zero duplicates, invalid files, failed writes, and refreshes held for review. Both runs exited with status 1 to report incomplete coverage. Repeating the import against the same database produced an identical report and preserved all sermon, passage, and span IDs and search index rows.

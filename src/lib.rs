@@ -9,7 +9,7 @@ mod search;
 pub use annotation::{
     Annotation, AnnotationAnchor, AnnotationKind, AnnotationPatch, AnnotationSort, NewAnnotation,
 };
-pub use corpus::{PassageInput, SermonInput};
+pub use corpus::{GuardedWrite, ParagraphReview, PassageInput, SermonInput};
 pub use reading::{Citation, Passage, Sermon, Span};
 pub use search::{SearchHit, SearchPage};
 

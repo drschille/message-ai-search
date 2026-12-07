@@ -1,4 +1,7 @@
-use std::{collections::HashSet, ops::Range};
+use std::{
+    collections::{BTreeSet, HashSet},
+    ops::Range,
+};
 
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 
@@ -22,6 +25,19 @@ pub struct PassageInput<'a> {
     pub spans: &'a [Range<u32>],
 }
 
+/// Reasons an incoming snapshot requires review before replacing a sermon.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct ParagraphReview {
+    pub missing_numbers: Vec<u32>,
+    pub duplicate_numbers: Vec<u32>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum GuardedWrite {
+    Imported(String),
+    NeedsReview(ParagraphReview),
+}
+
 impl ReadStore {
     /// Publish a sermon snapshot and return its stable sermon ID.
     pub fn write_sermon(&mut self, sermon: &SermonInput<'_>) -> Result<String, StoreError> {
@@ -29,41 +45,106 @@ impl ReadStore {
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let sermon_id: String = tx.query_row(
-            "INSERT INTO sermons (source_key, title, date_code) VALUES (?1, ?2, ?3)
-             ON CONFLICT (source_key) DO UPDATE SET title = excluded.title, date_code = excluded.date_code
-             RETURNING id",
-            params![sermon.source_key, sermon.title, sermon.date_code],
-            |row| row.get(0),
-        )?;
-
-        let existing = {
-            let mut query = tx.prepare(
-                "SELECT id, source_key FROM logical_passages
-                 WHERE sermon_id = ?1 AND current_version_id IS NOT NULL",
-            )?;
-            query
-                .query_map([&sermon_id], |row| {
-                    Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?
-        };
-        for (id, key) in existing {
-            if !keys.contains(key.as_str()) {
-                tx.execute("DELETE FROM passage_search WHERE rowid = ?1", [id])?;
-                tx.execute(
-                    "UPDATE logical_passages SET current_version_id = NULL WHERE id = ?1",
-                    [id],
-                )?;
-            }
-        }
-
-        for (position, passage) in sermon.passages.iter().enumerate() {
-            write_passage(&tx, &sermon_id, sermon, passage, position)?;
-        }
+        let id = publish(&tx, sermon, &keys)?;
         tx.commit()?;
-        Ok(sermon_id)
+        Ok(id)
     }
+
+    /// Check paragraph coverage and publish under the same write transaction.
+    pub fn write_sermon_guarded(
+        &mut self,
+        sermon: &SermonInput<'_>,
+    ) -> Result<GuardedWrite, StoreError> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let review = review_paragraphs(&tx, sermon)?;
+        if review != ParagraphReview::default() {
+            return Ok(GuardedWrite::NeedsReview(review));
+        }
+        if sermon.passages.is_empty() {
+            return Err(StoreError::InvalidInput("expected at least one paragraph"));
+        }
+        let keys = validate(sermon)?;
+        let id = publish(&tx, sermon, &keys)?;
+        tx.commit()?;
+        Ok(GuardedWrite::Imported(id))
+    }
+}
+
+fn review_paragraphs(
+    tx: &Transaction<'_>,
+    sermon: &SermonInput<'_>,
+) -> rusqlite::Result<ParagraphReview> {
+    let mut candidate_keys = HashSet::new();
+    let mut numbers = HashSet::new();
+    let mut duplicates = BTreeSet::new();
+    for passage in sermon.passages {
+        candidate_keys.insert(passage.source_key);
+        if !numbers.insert(passage.passage_number) {
+            duplicates.insert(passage.passage_number);
+        }
+    }
+    let mut query = tx.prepare(
+        "SELECT lp.source_key, pv.passage_number FROM sermons s
+         JOIN logical_passages lp ON lp.sermon_id = s.id
+         JOIN passage_versions pv ON pv.id = lp.current_version_id
+         WHERE s.source_key = ?1",
+    )?;
+    let previous = query.query_map([sermon.source_key], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
+    })?;
+    let mut missing = BTreeSet::new();
+    for entry in previous {
+        let (key, number) = entry?;
+        if !candidate_keys.contains(key.as_str()) || !numbers.contains(&number) {
+            missing.insert(number);
+        }
+    }
+    Ok(ParagraphReview {
+        missing_numbers: missing.into_iter().collect(),
+        duplicate_numbers: duplicates.into_iter().collect(),
+    })
+}
+
+fn publish(
+    tx: &Transaction<'_>,
+    sermon: &SermonInput<'_>,
+    keys: &HashSet<&str>,
+) -> rusqlite::Result<String> {
+    let sermon_id: String = tx.query_row(
+        "INSERT INTO sermons (source_key, title, date_code) VALUES (?1, ?2, ?3)
+         ON CONFLICT (source_key) DO UPDATE SET title = excluded.title, date_code = excluded.date_code
+         RETURNING id",
+        params![sermon.source_key, sermon.title, sermon.date_code],
+        |row| row.get(0),
+    )?;
+
+    let existing = {
+        let mut query = tx.prepare(
+            "SELECT id, source_key FROM logical_passages
+             WHERE sermon_id = ?1 AND current_version_id IS NOT NULL",
+        )?;
+        query
+            .query_map([&sermon_id], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    for (id, key) in existing {
+        if !keys.contains(key.as_str()) {
+            tx.execute("DELETE FROM passage_search WHERE rowid = ?1", [id])?;
+            tx.execute(
+                "UPDATE logical_passages SET current_version_id = NULL WHERE id = ?1",
+                [id],
+            )?;
+        }
+    }
+
+    for (position, passage) in sermon.passages.iter().enumerate() {
+        write_passage(tx, &sermon_id, sermon, passage, position)?;
+    }
+    Ok(sermon_id)
 }
 
 fn validate<'a>(sermon: &SermonInput<'a>) -> Result<HashSet<&'a str>, StoreError> {
