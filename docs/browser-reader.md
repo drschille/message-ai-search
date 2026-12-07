@@ -47,3 +47,22 @@ BROWSER_BINARY="/path/to/chromium" node browser/tests/live.mjs
 ```
 
 If the binaries are outside `target/debug/`, set `SERVER_BINARY` and `IMPORTER_BINARY` to their paths.
+
+## Download the Message Search skill
+
+Use **Download Message Search skill** in the reader served by the Rust app, or open `/downloads/message-search.zip` on the same local address. Follow `INSTALL.md` inside the ZIP for Codex CLI or Claude Code.
+
+To repeat the download and API checks from the repository root:
+
+```sh
+cargo build --bins
+python3 -B tests/verify_skill_download.py target/debug
+```
+
+The script starts the built service outside the checkout using a temporary SQLite database with fictional text. It checks the archive contents, citation retrieval, annotation operations, and historical anchors, then removes the temporary files.
+
+### Live agent check
+
+Extract a fresh download into a temporary project and follow `INSTALL.md` for the host you are testing. Point the agent at the running fictional corpus and ask both [worked questions](../skills/message-search/references/verification.md#worked-answers).
+
+On 2026-12-07, Codex CLI `0.174.0-alpha.17` loaded the extracted skill and its references. For the listening question, the session called health, searched for `listen`, and retrieved the cited passage by ID. The answer quoted “🔔 Please Listen.” with the matching title, date code, passage number, and ID. For the postponement question, the session checked health and tried several queries. The local API returned zero matches, and the answer stated it could not verify the reason.
