@@ -1,7 +1,6 @@
 use std::{env, error::Error, path::PathBuf};
 
-use axum::Router;
-use message_search::http::{DEFAULT_PORT, LocalService};
+use message_search::http::{DEFAULT_PORT, LocalService, annotations};
 
 const USAGE: &str = "Usage: serve-message-search DATABASE [PORT]\n\
     Listens on 127.0.0.1. Default port: 8987. Use 0 to select a free port.";
@@ -20,6 +19,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
     };
     let service = LocalService::bind(PathBuf::from(database), port).await?;
     println!("Message Search API at {}", service.origin());
-    service.serve(Router::new()).await?;
+    service.serve(annotations::routes()).await?;
     Ok(())
 }

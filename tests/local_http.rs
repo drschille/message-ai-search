@@ -279,3 +279,442 @@ async fn reads_current_sermon_and_keeps_the_original_citation_resolvable_after_c
         "invalid_request"
     );
 }
+
+const ANNOTATIONS: &str = "/api/v1/annotations";
+
+impl Server {
+    async fn send_json(&self, request: reqwest::RequestBuilder, expected_status: u16) -> Value {
+        let response = request.send().await.unwrap();
+        assert_eq!(response.status().as_u16(), expected_status);
+        assert_eq!(response.headers()["content-type"], "application/json");
+        assert!(
+            !response
+                .headers()
+                .contains_key("access-control-allow-origin")
+        );
+        response.json().await.unwrap()
+    }
+
+    fn request(&self, method: reqwest::Method, route: &str) -> reqwest::RequestBuilder {
+        self.client
+            .request(method, format!("{}{route}", self.origin))
+    }
+}
+
+fn annotation_routes() -> Router<ServiceState> {
+    message_search::http::annotations::routes()
+}
+
+fn seed_annotation_targets(database: &Path) -> (String, Vec<message_search::Passage>) {
+    let mut store = message_search::ReadStore::open(database).unwrap();
+    let sermon_id = write_fixture(
+        &mut store,
+        "annotation-fixture",
+        &[
+            (1, "🔔 Listen.\nKeep watch.", &[0..10, 11..22]),
+            (2, "Have patience.", std::slice::from_ref(&(0..14))),
+        ],
+    );
+    let passages = store.sermon(&sermon_id).unwrap().unwrap().passages;
+    (sermon_id, passages)
+}
+
+fn note_for(passage: &message_search::Passage) -> Value {
+    json!({
+        "passageId": passage.citation.passage_id,
+        "anchor": {"type": "span", "spanId": passage.spans[0].span_id},
+        "kind": "note", "body": "Return to this line.", "color": null,
+    })
+}
+
+#[tokio::test]
+async fn creates_and_lists_notes_and_highlights_in_both_orders_across_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("annotations.sqlite");
+    let (_, passages) = seed_annotation_targets(&database);
+    let server = Server::start(&database, annotation_routes()).await;
+    let note = server
+        .send_json(
+            server
+                .request(reqwest::Method::POST, ANNOTATIONS)
+                .json(&note_for(&passages[1])),
+            201,
+        )
+        .await;
+    let highlight = server
+        .send_json(
+            server
+                .request(reqwest::Method::POST, ANNOTATIONS)
+                .json(&json!({
+                    "passageId": passages[0].citation.passage_id, "kind": "highlight",
+                    "anchor": {"type":"range","start":11,"end":22,"quote":"Keep watch."},
+                    "body": null, "color":"#ABCDEF",
+                })),
+            201,
+        )
+        .await;
+    assert_eq!(note["kind"], "note");
+    assert_eq!(note["anchor"]["spanId"], passages[1].spans[0].span_id);
+    assert_eq!(note["body"], "Return to this line.");
+    assert!(note["color"].is_null());
+    assert_eq!(highlight["color"], "#ABCDEF");
+    assert_eq!(
+        highlight["anchor"],
+        json!({"type":"range","start":11,"end":22,"quote":"Keep watch."})
+    );
+    assert_eq!(highlight["createdAt"], highlight["updatedAt"]);
+    assert!(highlight["createdAt"].as_str().unwrap().ends_with('Z'));
+    assert!(highlight["annotationId"].is_string());
+    assert_eq!(server.get(ANNOTATIONS, 200).await, json!([note, highlight]));
+    assert_eq!(
+        server.get(&format!("{ANNOTATIONS}?sort=sermon"), 200).await,
+        json!([highlight, note])
+    );
+    drop(server);
+
+    let reopened = Server::start(&database, annotation_routes()).await;
+    assert_eq!(
+        reopened
+            .get(&format!("{ANNOTATIONS}?sort=created"), 200)
+            .await,
+        json!([note, highlight])
+    );
+    for sort in ["created", "sermon"] {
+        let filter = format!(
+            "{ANNOTATIONS}?sort={sort}&passageId={}",
+            passages[0].citation.passage_id
+        );
+        assert_eq!(reopened.get(&filter, 200).await, json!([highlight]));
+    }
+    assert_eq!(
+        reopened
+            .get(&format!("{ANNOTATIONS}?sort=other"), 400)
+            .await["error"]["code"],
+        "invalid_request"
+    );
+}
+
+#[tokio::test]
+async fn patches_present_fields_and_deletes_with_structured_missing_errors() {
+    use reqwest::Method;
+
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("annotations.sqlite");
+    let (_, passages) = seed_annotation_targets(&database);
+    let server = Server::start(&database, annotation_routes()).await;
+    let original = server
+        .send_json(
+            server
+                .request(Method::POST, ANNOTATIONS)
+                .json(&note_for(&passages[0])),
+            201,
+        )
+        .await;
+    let route = format!(
+        "{ANNOTATIONS}/{}",
+        original["annotationId"].as_str().unwrap()
+    );
+    let changed = server
+        .send_json(
+            server
+                .request(Method::PATCH, &route)
+                .json(&json!({"body":"Updated note"})),
+            200,
+        )
+        .await;
+    assert_eq!(changed["body"], "Updated note");
+    for key in [
+        "annotationId",
+        "passageId",
+        "anchor",
+        "kind",
+        "color",
+        "createdAt",
+    ] {
+        assert_eq!(changed[key], original[key]);
+    }
+    assert!(changed["updatedAt"].as_str().unwrap() >= original["updatedAt"].as_str().unwrap());
+
+    for payload in [
+        json!({"body":null}),
+        json!({"anchor":null}),
+        json!({"annotationId":"other"}),
+        json!({"passageId":"other"}),
+        json!({"kind":"highlight"}),
+        json!({"createdAt":"other"}),
+    ] {
+        let error = server
+            .send_json(server.request(Method::PATCH, &route).json(&payload), 400)
+            .await;
+        assert_eq!(error["error"]["code"], "invalid_request");
+    }
+    assert_eq!(server.get(ANNOTATIONS, 200).await, json!([changed]));
+    let deleted = server.request(Method::DELETE, &route).send().await.unwrap();
+    assert_eq!(deleted.status(), 204);
+    assert!(deleted.bytes().await.unwrap().is_empty());
+    assert_eq!(server.get(ANNOTATIONS, 200).await, json!([]));
+    let patch_error = server
+        .send_json(
+            server
+                .request(Method::PATCH, &route)
+                .json(&json!({"body":"Missing"})),
+            404,
+        )
+        .await;
+    assert_eq!(patch_error["error"]["code"], "not_found");
+    let delete_error = server
+        .send_json(server.request(Method::DELETE, &route), 404)
+        .await;
+    assert_eq!(delete_error["error"]["code"], "not_found");
+    let mut missing_target = note_for(&passages[0]);
+    missing_target["passageId"] = json!("unknown");
+    let target_error = server
+        .send_json(
+            server
+                .request(Method::POST, ANNOTATIONS)
+                .json(&missing_target),
+            404,
+        )
+        .await;
+    assert_eq!(target_error["error"]["code"], "not_found");
+}
+
+#[tokio::test]
+async fn rejects_foreign_writes_and_non_json_bodies_before_changing_annotations() {
+    use reqwest::{
+        Method,
+        header::{CONTENT_TYPE, HOST, ORIGIN},
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("annotations.sqlite");
+    let (_, passages) = seed_annotation_targets(&database);
+    let server = Server::start(&database, annotation_routes()).await;
+    let payload = note_for(&passages[0]);
+    let original = server
+        .send_json(
+            server
+                .request(Method::POST, ANNOTATIONS)
+                .header(ORIGIN, &server.origin)
+                .header(CONTENT_TYPE, "application/json; charset=utf-8")
+                .body(payload.to_string()),
+            201,
+        )
+        .await;
+    let route = format!(
+        "{ANNOTATIONS}/{}",
+        original["annotationId"].as_str().unwrap()
+    );
+    for request in [
+        server.request(Method::POST, ANNOTATIONS).json(&payload),
+        server
+            .request(Method::PATCH, &route)
+            .json(&json!({"body":"Foreign update"})),
+        server.request(Method::DELETE, &route),
+    ] {
+        let error = server
+            .send_json(
+                request
+                    .header(ORIGIN, "http://foreign.example")
+                    .header(HOST, "foreign.example"),
+                403,
+            )
+            .await;
+        assert_eq!(error["error"]["code"], "forbidden_origin");
+    }
+    for request in [
+        server
+            .request(Method::POST, ANNOTATIONS)
+            .header(ORIGIN, "null")
+            .body("invalid"),
+        server
+            .request(Method::POST, ANNOTATIONS)
+            .header(ORIGIN, &server.origin)
+            .header(ORIGIN, "http://foreign.example")
+            .json(&payload),
+    ] {
+        assert_eq!(
+            server.send_json(request, 403).await["error"]["code"],
+            "forbidden_origin"
+        );
+    }
+    assert_eq!(server.get(ANNOTATIONS, 200).await, json!([original]));
+
+    for (method, path, body) in [
+        (Method::POST, ANNOTATIONS, payload.to_string()),
+        (
+            Method::PATCH,
+            route.as_str(),
+            json!({"body":"Should not persist"}).to_string(),
+        ),
+    ] {
+        let request = server.request(method.clone(), path).body(body.clone());
+        assert_eq!(
+            server.send_json(request, 400).await["error"]["code"],
+            "invalid_request"
+        );
+        let request = server
+            .request(method, path)
+            .header(CONTENT_TYPE, "text/plain")
+            .body(body);
+        assert_eq!(
+            server.send_json(request, 400).await["error"]["code"],
+            "invalid_request"
+        );
+    }
+    assert_eq!(server.get(ANNOTATIONS, 200).await, json!([original]));
+    let local = server
+        .send_json(
+            server
+                .request(Method::PATCH, &route)
+                .json(&json!({"body":"Agent edit"})),
+            200,
+        )
+        .await;
+    assert_eq!(local["body"], "Agent edit");
+    let deleted = server
+        .request(Method::DELETE, &route)
+        .header(ORIGIN, &server.origin)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(deleted.status(), 204);
+    assert_eq!(server.get(ANNOTATIONS, 200).await, json!([]));
+}
+
+#[tokio::test]
+async fn keeps_historical_annotations_readable_and_rejects_invalid_anchors() {
+    use reqwest::Method;
+
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("annotations.sqlite");
+    let (sermon_id, passages) = seed_annotation_targets(&database);
+    let server = Server::start(&database, annotation_routes()).await;
+    let target = &passages[0];
+    let mut note = note_for(target);
+    for anchor in [
+        json!({"type":"range","start":1,"end":2,"quote":"🔔"}),
+        json!({"type":"range","start":11,"end":100,"quote":"Keep watch."}),
+        json!({"type":"range","start":11,"end":22,"quote":"Keep vigil."}),
+        json!({"type":"span","spanId":passages[1].spans[0].span_id}),
+    ] {
+        note["anchor"] = anchor;
+        let error = server
+            .send_json(server.request(Method::POST, ANNOTATIONS).json(&note), 422)
+            .await;
+        assert_eq!(error["error"]["code"], "invalid_anchor");
+    }
+    assert_eq!(server.get(ANNOTATIONS, 200).await, json!([]));
+
+    note["anchor"] = json!({"type":"range","start":11,"end":22,"quote":"Keep watch."});
+    let historical = server
+        .send_json(server.request(Method::POST, ANNOTATIONS).json(&note), 201)
+        .await;
+    let mut writer = message_search::ReadStore::open(&database).unwrap();
+    assert_eq!(
+        write_fixture(
+            &mut writer,
+            "annotation-fixture",
+            &[
+                (1, "🔔 Listen.\nKeep vigil.", &[0..10, 11..22]),
+                (2, "Have patience.", std::slice::from_ref(&(0..14))),
+            ]
+        ),
+        sermon_id
+    );
+    let current = writer
+        .sermon(&sermon_id)
+        .unwrap()
+        .unwrap()
+        .passages
+        .remove(0);
+    assert_ne!(current.citation.passage_id, target.citation.passage_id);
+    let filtered = format!("{ANNOTATIONS}?passageId={}", target.citation.passage_id);
+    assert_eq!(server.get(&filtered, 200).await, json!([historical]));
+    let route = format!(
+        "{ANNOTATIONS}/{}",
+        historical["annotationId"].as_str().unwrap()
+    );
+    let edited = server
+        .send_json(
+            server
+                .request(Method::PATCH, &route)
+                .json(&json!({"body":"Edited after correction"})),
+            200,
+        )
+        .await;
+    assert_eq!(edited["passageId"], historical["passageId"]);
+    assert_eq!(edited["anchor"], historical["anchor"]);
+
+    let span = json!({"type":"span","spanId":target.spans[0].span_id});
+    let reanchor = server
+        .send_json(
+            server
+                .request(Method::PATCH, &route)
+                .json(&json!({"anchor":span})),
+            422,
+        )
+        .await;
+    assert_eq!(reanchor["error"]["code"], "invalid_anchor");
+    let create = server
+        .send_json(server.request(Method::POST, ANNOTATIONS).json(&note), 422)
+        .await;
+    assert_eq!(create["error"]["code"], "invalid_anchor");
+    assert_eq!(server.get(ANNOTATIONS, 200).await, json!([edited]));
+
+    note["passageId"] = json!(current.citation.passage_id);
+    note["anchor"]["quote"] = json!("Keep vigil.");
+    let new_note = server
+        .send_json(server.request(Method::POST, ANNOTATIONS).json(&note), 201)
+        .await;
+    assert_eq!(new_note["anchor"]["quote"], "Keep vigil.");
+    assert_eq!(new_note["passageId"], current.citation.passage_id);
+}
+
+#[tokio::test]
+async fn distinguishes_out_of_bounds_integer_offsets_from_invalid_json_fields() {
+    use reqwest::Method;
+
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("annotations.sqlite");
+    let (_, passages) = seed_annotation_targets(&database);
+    let server = Server::start(&database, annotation_routes()).await;
+    let original = server
+        .send_json(
+            server
+                .request(Method::POST, ANNOTATIONS)
+                .json(&note_for(&passages[0])),
+            201,
+        )
+        .await;
+    let route = format!(
+        "{ANNOTATIONS}/{}",
+        original["annotationId"].as_str().unwrap()
+    );
+    for (start, end, status, code) in [
+        ("-1", "9", 422, "invalid_anchor"),
+        ("0", "4294967296", 422, "invalid_anchor"),
+        ("0", "18446744073709551616", 422, "invalid_anchor"),
+        ("0", "1.5", 400, "invalid_request"),
+        ("0", "\"9\"", 400, "invalid_request"),
+    ] {
+        let anchor: Value = serde_json::from_str(&format!(
+            r#"{{"type":"range","start":{start},"end":{end},"quote":"Listen."}}"#
+        ))
+        .unwrap();
+        let mut create = note_for(&passages[0]);
+        create["anchor"] = anchor.clone();
+        for request in [
+            server.request(Method::POST, ANNOTATIONS).json(&create),
+            server
+                .request(Method::PATCH, &route)
+                .json(&json!({"anchor": anchor})),
+        ] {
+            assert_eq!(
+                server.send_json(request, status).await["error"]["code"],
+                code
+            );
+        }
+    }
+    assert_eq!(server.get(ANNOTATIONS, 200).await, json!([original]));
+}

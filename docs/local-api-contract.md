@@ -1,6 +1,6 @@
 # Local sermon API v1
 
-The service binds to `127.0.0.1:8987` by default. The browser and API share an origin. Cross-origin access headers are omitted by default. POST and PATCH require `Content-Type: application/json`. A browser write with a mismatched Origin is rejected, including DELETE. Local agents can omit Origin.
+The service binds to `127.0.0.1:8987` by default. The browser and API share an origin. Cross-origin access headers are omitted by default. Annotation POST and PATCH require `Content-Type: application/json`. Annotation POST, PATCH, and DELETE with a mismatched Origin return `403 forbidden_origin`. Local agents can omit Origin.
 
 | Method and path | Successful response |
 | --- | --- |
@@ -20,7 +20,9 @@ The service binds to `127.0.0.1:8987` by default. The browser and API share an o
 - Each span has an opaque string `spanId` scoped to its passage and integer `start` and `end` offsets into `text`. Offsets are zero-based, half-open UTF-16 code units. Unchanged text and boundaries retain span IDs. MessageHub U+001F separates spans. A following CR becomes a newline. Copying a span returns only its canonical text slice.
 - Search requires nonblank `q`. It matches case-insensitively with implicit AND between words and contiguous phrases in double quotes. Other punctuation separates tokens. Results contain a plain-text `snippet` and `citation`, one per passage, ordered by relevance then by ascending passage ID. Integer `limit` ranges from 1 to 100 and defaults to 20. Integer `offset` defaults to zero and must be nonnegative. The response includes `items`, `limit`, `offset`, and nullable `nextOffset`. Restart paging after the corpus changes.
 - Annotation creation takes `passageId`, `anchor`, `kind`, `body`, and `color`. A span anchor uses `{"type":"span","spanId":"…"}`. A range anchor uses `{"type":"range","start":0,"end":4,"quote":"…"}` with nonempty, in-bounds UTF-16 offsets on Unicode scalar boundaries and an exact quote. Span IDs must belong to the passage. New annotations can target only the current passage version. Existing annotations remain attached to their original version after a correction.
-- A `note` has a nonblank string body and null color. A `highlight` has a null body and a string color in `#RRGGBB` format. The response adds an opaque string `annotationId` and UTC timestamps `createdAt` and `updatedAt`. PATCH accepts `anchor`, `body`, and `color` and validates the merged record. Identity, kind, passage, and creation time are immutable. Lists default to `sort=created`, ordered by creation time ascending then ID. `sort=sermon` orders by sermon title ascending, passage number ascending, creation time, then ID.
+- A `note` has a nonblank string body and null color. A `highlight` has a null body and a string color in `#RRGGBB` format. The response adds an opaque string `annotationId` and UTC timestamps `createdAt` and `updatedAt`. PATCH accepts `anchor`, `body`, and `color` and validates the merged record. Omitted fields keep their saved values. An explicit null for `body` or `color` clears that field only if the merged record is valid. A null anchor or a supplied immutable field returns `400 invalid_request`. Identity, kind, passage, and creation time are immutable.
+- A superseded passage still resolves by its original ID. Its annotations remain listable and accept content-only changes. Creating an annotation on that passage or submitting an anchor in PATCH returns `422 invalid_anchor`.
+- Lists default to `sort=created`, ordered by creation time ascending then ID. `sort=sermon` orders by sermon title ascending, passage number ascending, creation time, then ID.
 
 ## Errors
 
@@ -28,7 +30,8 @@ Errors use `{"error":{"code":"…","message":"…"}}`.
 
 | Status | Code | Condition |
 | --- | --- | --- |
-| 400 | `invalid_request` | Malformed input or invalid parameters |
+| 400 | `invalid_request` | Malformed input, invalid parameters, or missing or non-JSON content type on annotation POST or PATCH |
+| 403 | `forbidden_origin` | Annotation write supplied an Origin different from the configured service origin |
 | 404 | `not_found` | Unknown resource |
 | 422 | `invalid_anchor` | Range or span does not resolve on the target passage |
 | 503 | `unavailable` | Database unavailable |
