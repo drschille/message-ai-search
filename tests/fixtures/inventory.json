@@ -1,0 +1,6 @@
+[
+  {"id": 1, "languageCode": "en", "dateCode": "47-0412", "title": "Fixture sermon", "blocks": []},
+  {"id": 2, "languageCode": "en", "dateCode": "47-1102", "title": "Second fixture sermon", "blocks": []},
+  {"id": 3, "languageCode": "en", "dateCode": "47-1103", "title": "Third fixture sermon", "blocks": []},
+  {"id": 1, "languageCode": "en", "dateCode": "47-0412", "title": "Duplicate entry", "blocks": []}
+]
