@@ -61,7 +61,7 @@
       "scope": "M",
       "title": "Define shared data and API contracts",
       "requires": [],
-      "complete": false
+      "complete": true
     },
     {
       "id": "T3",

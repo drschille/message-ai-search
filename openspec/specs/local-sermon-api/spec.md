@@ -1,0 +1,92 @@
+# Local sermon API Specification
+
+## Purpose
+
+Give browser and agent clients a common HTTP contract for searching sermons, resolving citations, and saving annotations on exact passages.
+
+## Requirements
+
+### Requirement: Serve the API on loopback
+The service SHALL use JSON under `/api/v1`, bind to `127.0.0.1:8987` by default, and expose `GET /api/v1/health`. The browser SHALL use the service origin and the API SHALL omit cross-origin access permissions by default.
+
+#### Scenario: Check local readiness
+- **WHEN** a client calls the health endpoint and the local database is ready
+- **THEN** the service returns 200 with `{"status":"ok"}`
+- **AND** an unavailable database returns 503 with the standard error envelope
+
+### Requirement: Resolve stable sermon and passage identifiers
+The API SHALL treat `sermonId` and `passageId` as opaque strings and preserve them across repeat imports of unchanged records. Each citation SHALL carry `sermonId`, `passageId`, `title`, `dateCode`, and a one-based `passageNumber`. A passage ID SHALL never be reassigned to different text.
+
+#### Scenario: Reimport an unchanged sermon
+- **WHEN** a client retrieves a previously cited passage after an unchanged reimport
+- **THEN** the sermon ID, passage ID, and passage text still resolve
+
+### Requirement: Read sermons and passages
+`GET /api/v1/sermons/{sermonId}` SHALL return sermon metadata and passages in reading order. `GET /api/v1/passages/{passageId}` SHALL return a passage's exact canonical text and structured citation.
+
+#### Scenario: Follow a search citation
+- **WHEN** a client retrieves the cited passage ID
+- **THEN** the response exposes the full passage text and the same citation fields used in search
+- **AND** the corresponding sermon response includes that passage in context
+
+### Requirement: Return ordered source spans
+Each readable passage SHALL include ordered spans with an opaque `spanId` and half-open UTF-16 offsets into the canonical text. Import SHALL preserve MessageHub U+001F span boundaries. A following CR SHALL produce a display newline. Canonical text SHALL omit the source separator controls. Unchanged passages and span boundaries SHALL retain their span IDs upon reimport.
+
+#### Scenario: Select and copy a span
+- **WHEN** a client selects a source span in a passage
+- **THEN** the span offsets identify the exact canonical text the client can copy
+- **AND** the span still resolves by ID after an unchanged reimport
+
+### Requirement: Search with phrases and ranked snippets
+`GET /api/v1/search` SHALL accept a nonblank `q` containing words joined by implicit AND and double-quoted contiguous phrases. Matching SHALL be case-insensitive. Each result SHALL include a plain-text snippet and structured citation, with one result per passage in descending relevance and ties ordered by passage ID ascending.
+
+#### Scenario: Search for a quoted phrase
+- **WHEN** a query includes a quoted phrase
+- **THEN** each result contains that contiguous token sequence in the passage
+- **AND** its snippet includes a match without HTML markup
+
+### Requirement: Page search results
+Search SHALL accept `limit` from 1 through 100, defaulting to 20, and a nonnegative `offset`, defaulting to 0. The response SHALL include `items`, `limit`, `offset`, and nullable `nextOffset`. Pagination SHALL preserve the ranked order for an unchanged index.
+
+#### Scenario: Read the last page
+- **WHEN** the requested page exhausts the ranked results
+- **THEN** `nextOffset` is null
+- **AND** a query with no matches returns 200 with an empty `items` array
+
+### Requirement: Validate text-range anchors
+Annotations SHALL reference a passage and use either a `span` anchor with a `spanId` from that passage or a `range` anchor with half-open UTF-16 offsets `start` and `end` and the exact selected `quote`. Range offsets SHALL be zero-based, in bounds, nonempty, and on Unicode scalar boundaries.
+
+#### Scenario: Resolve a note on a whole span
+- **WHEN** a client saves a note targeting a span and later retrieves the note and passage
+- **THEN** the note's span ID identifies the same span in the passage
+
+#### Scenario: Reject a mismatched selection
+- **WHEN** an annotation request supplies a quote that differs from the canonical text at the given range, or supplies a span ID outside the target passage
+- **THEN** the service returns 422 with code `invalid_anchor` and persists no change
+
+### Requirement: Manage local annotations
+The service SHALL support POST and GET on `/api/v1/annotations` and PATCH and DELETE on `/api/v1/annotations/{annotationId}`. An annotation SHALL include its ID, passage ID, anchor, kind (`note` or `highlight`), body, color, and UTC creation and update timestamps. Listing SHALL support filtering by passage ID.
+
+#### Scenario: Create and edit a note
+- **WHEN** a client submits a valid note with a nonblank body
+- **THEN** creation returns 201 with the stored annotation
+- **AND** PATCH returns 200 with the merged annotation and preserves its identity and creation timestamp
+
+#### Scenario: Revisit and delete a highlight
+- **WHEN** a client lists annotations after reopening the service and deletes a saved highlight
+- **THEN** the list initially includes the highlight with a null body
+- **AND** deletion returns 204 with an empty body and subsequent lists omit it
+
+### Requirement: Store highlight colors
+A highlight SHALL store a color as `#RRGGBB` and use a null body. A note SHALL store a nonblank body and use a null color. A client SHALL be able to update a highlight color.
+
+#### Scenario: Reopen a colored highlight
+- **WHEN** a client saves a colored span highlight and later lists annotations
+- **THEN** the stored highlight includes its span anchor and color
+
+### Requirement: Return consistent API errors
+API errors SHALL return `{"error":{"code":"…","message":"…"}}`. The service SHALL return 400 with `invalid_request` for invalid parameters or malformed payloads, 404 with `not_found` for unknown resources, 422 with `invalid_anchor` for invalid ranges, 503 with `unavailable` for database unavailability, and 500 with `internal_error` for unexpected failures.
+
+#### Scenario: Request an unknown resource
+- **WHEN** a client requests a missing passage, sermon, or annotation by ID
+- **THEN** the API returns 404 with a `not_found` error envelope

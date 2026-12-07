@@ -7,7 +7,7 @@ Give browser and agent clients a common HTTP contract for searching sermons, res
 ## ADDED Requirements
 
 ### Requirement: Serve the API on loopback
-The service SHALL use JSON under `/api/v1`, bind to `127.0.0.1:8765` by default, and expose `GET /api/v1/health`. The browser SHALL use the service origin and the API SHALL omit cross-origin access permissions by default.
+The service SHALL use JSON under `/api/v1`, bind to `127.0.0.1:8987` by default, and expose `GET /api/v1/health`. The browser SHALL use the service origin and the API SHALL omit cross-origin access permissions by default.
 
 #### Scenario: Check local readiness
 - **WHEN** a client calls the health endpoint and the local database is ready
