@@ -2,6 +2,7 @@
 
 mod annotation;
 mod corpus;
+pub mod http;
 mod query;
 mod reading;
 mod search;
@@ -13,7 +14,7 @@ pub use corpus::{GuardedWrite, ParagraphReview, PassageInput, SermonInput};
 pub use reading::{Citation, Passage, Sermon, Span};
 pub use search::{SearchHit, SearchPage};
 
-use std::{fmt, path::Path};
+use std::{fmt, path::Path, time::Duration};
 
 use rusqlite::{Connection, TransactionBehavior};
 
@@ -59,7 +60,25 @@ pub struct ReadStore {
 impl ReadStore {
     /// Open or create a store and apply pending migrations.
     pub fn open(path: impl AsRef<Path>) -> rusqlite::Result<Self> {
-        let mut db = Connection::open(path)?;
+        Self::initialize(Connection::open(path)?)
+    }
+
+    pub(crate) fn open_with_busy_timeout(
+        path: impl AsRef<Path>,
+        wait: Duration,
+    ) -> rusqlite::Result<Self> {
+        let db = Connection::open(path)?;
+        db.busy_timeout(wait)?;
+        Self::initialize(db)
+    }
+
+    pub(crate) fn check_ready(&self) -> Result<(), StoreError> {
+        self.db
+            .query_row("SELECT EXISTS (SELECT 1 FROM sermons)", [], |_| Ok(()))?;
+        Ok(())
+    }
+
+    fn initialize(mut db: Connection) -> rusqlite::Result<Self> {
         db.pragma_update(None, "foreign_keys", true)?;
         let migration = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let version: i32 = migration.pragma_query_value(None, "user_version", |row| row.get(0))?;

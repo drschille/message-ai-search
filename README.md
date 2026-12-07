@@ -27,3 +27,20 @@ The importer reads `inventory.json` and `sermons/<dateCode>.json` from the downl
 Repeat the command to refresh the same database. If a replacement drops a previously imported paragraph or contains a duplicate paragraph number, the importer reports the offending numbers and preserves that sermon. Unchanged paragraphs retain their IDs. Corrections get new passage IDs while the old text remains readable.
 
 See the [corpus baseline and sample results](docs/corpus-source-evaluation.md#t5-import-verification) for the pinned reconciliation inputs and observed coverage.
+
+## Run the local read API
+
+Pass a SQLite path to the server. Use the database produced by the importer for a populated search index. A new database is initialized on the first request if its parent directory exists.
+
+```sh
+cargo run --bin serve-message-search -- /tmp/messagehub.sqlite
+```
+
+The service binds to `127.0.0.1:8987` by default. Pass a port after the database path to override it, or pass `0` and use the address printed at startup.
+
+```sh
+curl -fsS http://127.0.0.1:8987/api/v1/health
+curl -fsS --get --data-urlencode 'q=faith' http://127.0.0.1:8987/api/v1/search
+```
+
+A usable database returns `200` from health, and an empty database returns an empty search page. If SQLite is unavailable, affected requests return a JSON `503`. A later request retries database access on the same listener. See the [v1 contract](docs/local-api-contract.md) for search and passage retrieval.
