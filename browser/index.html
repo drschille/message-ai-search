@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Message Search</title>
+  <link rel="stylesheet" href="/reader.css">
+  <script type="module" src="/reader.js"></script>
+</head>
+<body>
+  <header class="masthead"><a href="/">Message Search</a></header>
+  <main class="workspace">
+    <section class="search" aria-labelledby="search-heading">
+      <h1 id="search-heading">Search sermons</h1>
+      <form id="search-form" role="search">
+        <label for="query" class="visually-hidden">Search terms</label>
+        <div class="search-input">
+          <input id="query" name="q" type="search" required placeholder="Search the text" autocomplete="off">
+          <button class="primary" type="submit">Search</button>
+        </div>
+      </form>
+      <p class="hint">Use double quotes to search for an exact phrase.</p>
+      <p id="search-status" role="status"></p>
+      <ol id="results" class="results" aria-label="Search results"></ol>
+      <div id="pagination" class="pagination" hidden>
+        <button id="previous" type="button">Previous</button>
+        <button id="next" type="button">Next</button>
+      </div>
+    </section>
+    <section class="reader" aria-labelledby="reader-heading">
+      <header class="reader-header">
+        <p id="reader-date" class="date" hidden></p>
+        <h2 id="reader-heading" tabindex="-1">Sermon reader</h2>
+      </header>
+      <p id="reader-status" role="status">Open a search result to read the sermon.</p>
+      <div id="passages"></div>
+    </section>
+  </main>
+</body>
+</html>
