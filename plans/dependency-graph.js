@@ -87,20 +87,20 @@ function buildBoard() {
         await saveUpdates({ [task.id]: { complete } }, get('plan-message'));
       };
       card.onclick = event => {
-        if (event.target === check || event.detail > 1) return;
+        if (button.contains(event.target) || check.contains(event.target)) return;
         selected = selected === task.id ? undefined : task.id;
         render();
-        if (selected) showDetails(false);
       };
-      card.ondblclick = event => {
-        if (event.target === check) return;
+      button.onclick = () => {
         selected = task.id;
         render();
         showDetails();
       };
       const footer = element('div', 'card-footer');
       footer.append(status, check);
-      card.append(meta, button, badge);
+      const title = element('div', 'card-title');
+      title.append(button);
+      card.append(meta, title, badge);
       if (task.agent) card.append(element('span', 'area', 'Agent: ' + task.agent));
       card.append(footer);
       cards.set(task.id, { card, button, status, statusLabel, branch, check });
@@ -181,19 +181,18 @@ const prerequisites = task => 'Prerequisites: ' + (task.requires.join(', ') || '
 let detailsTrigger;
 let editBase;
 let editConflict = false;
-function showDetails(focusSheet = true) {
+function showDetails() {
   const task = byId.get(selected);
   if (!task || editor.open) return;
   const trigger = document.activeElement;
   if (!drawer.contains(trigger)) {
-    detailsTrigger = focusSheet && trigger === get('details') ? trigger : cards.get(selected).button;
+    detailsTrigger = trigger === get('details') ? trigger : cards.get(selected).button;
   }
   if (!drawer.open) {
     renderDetails(task);
-    drawer.show();
-    if (!focusSheet) detailsTrigger.focus({preventScroll: true});
+    drawer.showModal();
   }
-  if (focusSheet) get('close-details').focus({preventScroll: true});
+  get('close-details').focus({preventScroll: true});
 }
 
 function appendInlineMarkdown(node, text) {
@@ -292,11 +291,6 @@ drawer.addEventListener('close', () => {
     (detailsTrigger?.isConnected ? detailsTrigger : get('track')).focus({preventScroll: true});
   }
   detailsTrigger = undefined;
-});
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || event.defaultPrevented || !drawer.open || document.querySelector('dialog:modal')) return;
-  event.preventDefault();
-  drawer.close();
 });
 function repositoryDraft() {
   return Object.fromEntries(Object.keys(repositoryEditFields).flatMap(key => {
