@@ -39,6 +39,14 @@ impl ApiError {
 }
 
 impl ApiError {
+    pub(super) fn method_not_allowed() -> Self {
+        Self::new(
+            StatusCode::METHOD_NOT_ALLOWED,
+            "method_not_allowed",
+            "Method not allowed for this route.",
+        )
+    }
+
     pub fn invalid_request(message: &'static str) -> Self {
         Self::new(StatusCode::BAD_REQUEST, "invalid_request", message)
     }

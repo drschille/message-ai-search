@@ -2,7 +2,7 @@ use std::path::Path;
 
 use axum::{Router, extract::State, routing::get};
 use message_search::http::{LocalService, ServiceState};
-use reqwest::Client;
+use reqwest::{Client, Method, RequestBuilder};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
@@ -44,6 +44,13 @@ impl Server {
                 .contains_key("access-control-allow-origin")
         );
         response.json().await.unwrap()
+    }
+
+    fn query_search(&self) -> RequestBuilder {
+        self.client.request(
+            Method::from_bytes(b"QUERY").unwrap(),
+            format!("{}/api/v1/search", self.origin),
+        )
     }
 }
 
@@ -193,10 +200,23 @@ async fn search_exposes_ranked_pages_and_structured_validation_errors() {
     assert_eq!(page2["items"], json!([all["items"][1]]));
     assert_eq!(page2["offset"], 1);
     assert!(page2["nextOffset"].is_null());
+    let empty = server.get("/api/v1/search?q=unmatched", 200).await;
     assert_eq!(
-        server.get("/api/v1/search?q=unmatched", 200).await,
+        empty,
         json!({"items": [], "limit": 20, "offset": 0, "nextOffset": null})
     );
+
+    let phrase = "\"KEEP watch\" listen";
+    for (criteria, expected) in [
+        (json!({"q": phrase}), all),
+        (json!({"q": phrase, "limit": 1}), page1),
+        (json!({"q": phrase, "limit": 1, "offset": 1}), page2),
+        (json!({"q": "unmatched"}), empty),
+    ] {
+        let response = server.query_search().json(&criteria).send().await.unwrap();
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.json::<Value>().await.unwrap(), expected);
+    }
 
     for query in [
         "",
@@ -210,6 +230,66 @@ async fn search_exposes_ranked_pages_and_structured_validation_errors() {
         assert_eq!(error["error"]["code"], "invalid_request");
         assert!(error["error"]["message"].is_string());
     }
+}
+
+#[tokio::test]
+async fn query_search_returns_json_errors_and_preserves_method_handling() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("sermons.sqlite");
+    let server = Server::start(&database, Router::new()).await;
+
+    for body in [
+        "{",
+        "{}",
+        r#"["watch",1,0]"#,
+        r#"{"q":" "}"#,
+        r#"{"q":"\"watch"}"#,
+        r#"{"q":"watch","limit":101}"#,
+        r#"{"q":"watch","limit":null}"#,
+        r#"{"q":"watch","offset":-1}"#,
+    ] {
+        let response = server
+            .query_search()
+            .header("content-type", "application/json")
+            .body(body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 400, "{body}");
+        let error = response.json::<Value>().await.unwrap();
+        assert_eq!(error["error"]["code"], "invalid_request");
+        assert!(error["error"]["message"].is_string());
+    }
+
+    let response = server
+        .query_search()
+        .header("content-type", "text/plain")
+        .body(r#"{"q":"watch"}"#)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 415);
+    assert_eq!(response.headers()["accept-query"], "application/json");
+    let error = response.json::<Value>().await.unwrap();
+    assert_eq!(error["error"]["code"], "unsupported_media_type");
+    assert!(error["error"]["message"].is_string());
+
+    let response = server
+        .client
+        .post(format!("{}/api/v1/search", server.origin))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 405);
+    assert_eq!(response.headers()["allow"], "GET, HEAD, QUERY");
+    assert_eq!(
+        response.json::<Value>().await.unwrap()["error"]["code"],
+        "method_not_allowed"
+    );
+    assert_eq!(
+        server.get("/api/v1/search?q=watch", 200).await["items"],
+        json!([])
+    );
 }
 
 #[tokio::test]

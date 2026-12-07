@@ -6,6 +6,7 @@ The service binds to `127.0.0.1:8987` by default. The browser and API share an o
 | --- | --- |
 | GET /api/v1/health | 200 with `{"status":"ok"}` |
 | GET /api/v1/search | 200 with paginated matches |
+| QUERY /api/v1/search | 200 with paginated matches from a JSON request body |
 | GET /api/v1/sermons/{sermonId} | 200 with metadata and ordered passages |
 | GET /api/v1/passages/{passageId} | 200 with canonical text, citation, ordered spans, and `currentPassageId` |
 | POST /api/v1/annotations | 201 with stored annotation |
@@ -34,6 +35,7 @@ Errors use `{"error":{"code":"…","message":"…"}}`.
 | 400 | `invalid_request` | Malformed input, invalid parameters, or missing or non-JSON content type on annotation POST or PATCH |
 | 403 | `forbidden_origin` | Annotation write supplied an Origin different from the configured service origin |
 | 404 | `not_found` | Unknown resource |
+| 415 | `unsupported_media_type` | QUERY search is missing a supported JSON content type. The response includes `Accept-Query: application/json`. |
 | 422 | `invalid_anchor` | Range or span does not resolve on the target passage |
 | 503 | `unavailable` | Database unavailable |
 | 500 | `internal_error` | Unexpected failure |
@@ -45,6 +47,15 @@ The sermon and its identifiers are fictional.
 ### Ranked search
 
 `GET /api/v1/search?q=listen&limit=1`
+
+The equivalent QUERY request takes the same criteria in an `application/json` object. Malformed JSON and invalid criteria return `400 invalid_request`.
+
+```sh
+curl --noproxy '*' --fail-with-body --request QUERY \
+  --header 'Content-Type: application/json' \
+  --data '{"q":"listen","limit":1}' \
+  http://127.0.0.1:8987/api/v1/search
+```
 
 200 OK
 

@@ -1,12 +1,14 @@
 use axum::{
     Json, Router,
     extract::{
-        Path, Query, State,
-        rejection::{PathRejection, QueryRejection},
+        FromRequest, Path, Query, Request, State,
+        rejection::{JsonRejection, PathRejection, QueryRejection},
     },
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
     routing::get,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{Citation, Passage, Sermon, Span};
 
@@ -15,7 +17,7 @@ use super::{ApiError, ServiceState};
 pub(super) fn routes() -> Router<ServiceState> {
     Router::new()
         .route("/api/v1/health", get(health))
-        .route("/api/v1/search", get(search))
+        .route("/api/v1/search", get(search).fallback(query_search))
         .route("/api/v1/sermons/{sermon_id}", get(sermon))
         .route("/api/v1/passages/{passage_id}", get(passage))
 }
@@ -33,8 +35,22 @@ async fn health(State(state): State<ServiceState>) -> Result<Json<Health>, ApiEr
 #[derive(Deserialize)]
 struct SearchQuery {
     q: String,
+    #[serde(default, deserialize_with = "present_value")]
     limit: Option<u32>,
+    #[serde(default, deserialize_with = "present_value")]
     offset: Option<i64>,
+}
+
+fn present_value<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
+}
+
+#[derive(Deserialize)]
+struct SearchBody {
+    #[serde(flatten)]
+    criteria: SearchQuery,
 }
 
 #[derive(Serialize)]
@@ -85,8 +101,39 @@ async fn search(
     State(state): State<ServiceState>,
     query: Result<Query<SearchQuery>, QueryRejection>,
 ) -> Result<Json<SearchResponse>, ApiError> {
-    let Query(SearchQuery { q, limit, offset }) =
+    let Query(criteria) =
         query.map_err(|_| ApiError::invalid_request("Invalid search query parameters."))?;
+    run_search(state, criteria).await
+}
+
+async fn query_search(State(state): State<ServiceState>, request: Request) -> Response {
+    if request.method().as_str() != "QUERY" {
+        return (
+            [(header::ALLOW, "GET, HEAD, QUERY")],
+            ApiError::method_not_allowed(),
+        )
+            .into_response();
+    }
+
+    match Json::<SearchBody>::from_request(request, &state).await {
+        Ok(Json(body)) => run_search(state, body.criteria).await.into_response(),
+        Err(JsonRejection::MissingJsonContentType(_)) => (
+            [("accept-query", "application/json")],
+            ApiError::new(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "unsupported_media_type",
+                "Search requires Content-Type: application/json.",
+            ),
+        )
+            .into_response(),
+        Err(_) => ApiError::invalid_request("Invalid search JSON body.").into_response(),
+    }
+}
+
+async fn run_search(
+    state: ServiceState,
+    SearchQuery { q, limit, offset }: SearchQuery,
+) -> Result<Json<SearchResponse>, ApiError> {
     let page = state
         .with_store(move |store| store.search(&q, limit.unwrap_or(20), offset.unwrap_or(0)))
         .await?;

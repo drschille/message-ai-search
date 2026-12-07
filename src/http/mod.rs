@@ -73,13 +73,7 @@ impl LocalService {
         let app = reads::routes()
             .merge(additional_routes)
             .fallback(|| async { ApiError::not_found("Route not found.") })
-            .method_not_allowed_fallback(|| async {
-                ApiError::new(
-                    axum::http::StatusCode::METHOD_NOT_ALLOWED,
-                    "method_not_allowed",
-                    "Method not allowed for this route.",
-                )
-            })
+            .method_not_allowed_fallback(|| async { ApiError::method_not_allowed() })
             .with_state(self.state);
         axum::serve(self.listener, app).await
     }
