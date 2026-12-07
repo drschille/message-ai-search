@@ -1,6 +1,6 @@
 # Verify the skill
 
-Install a freshly extracted copy in a temporary working folder using [the Codex CLI instructions](../INSTALL.md). Confirm that Codex lists the skill and that its entry point and references are available from that folder.
+Install a freshly extracted copy in a temporary working folder using [the installation instructions for your host](../INSTALL.md). Confirm that the host discovers the skill and that its entry point and references are available from that folder.
 
 ## Correction and anchor fixture
 
@@ -11,12 +11,14 @@ The fictional sermon `s1` has an original passage `p1` and a corrected current v
   "original": {
     "text": "🔔 Listen.",
     "citation": {"sermonId": "s1", "passageId": "p1", "title": "A fictional sermon", "dateCode": "00-0000", "passageNumber": 1},
-    "spans": [{"spanId": "sp1", "start": 0, "end": 10}]
+    "spans": [{"spanId": "sp1", "start": 0, "end": 10}],
+    "currentPassageId": "p2"
   },
   "current": {
     "text": "🔔 Please Listen.",
     "citation": {"sermonId": "s1", "passageId": "p2", "title": "A fictional sermon", "dateCode": "00-0000", "passageNumber": 1},
-    "spans": [{"spanId": "sp2", "start": 0, "end": 17}]
+    "spans": [{"spanId": "sp2", "start": 0, "end": 17}],
+    "currentPassageId": "p2"
   },
   "saved": {
     "annotationId": "a1", "passageId": "p1",
@@ -33,7 +35,7 @@ The fictional sermon `s1` has an original passage `p1` and a corrected current v
 ```
 
 - `GET /api/v1/annotations?passageId=p1` returns the saved annotation. `GET /api/v1/passages/p1` still returns the original string. Offsets `[3, 9)` select `Listen` there.
-- `GET /api/v1/sermons/s1` returns `p2` as the current reading version. If the user asks for a highlight on corrected text, retrieve `GET /api/v1/passages/p2` and create the highlight there with offsets `[10, 16)`. The original annotation remains attached to `p1`.
+- The direct response for `p1` returns `currentPassageId: "p2"`. The sermon response also includes `p2` as the current reading version. If the user asks for a highlight on corrected text, retrieve `GET /api/v1/passages/p2` and create the highlight there with offsets `[10, 16)`. The original annotation remains attached to `p1`.
 - Applying `[3, 9)` and quote `Listen` to `p2` fails quote validation with `422 invalid_anchor`.
 
 ## Worked answers

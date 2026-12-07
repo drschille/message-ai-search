@@ -1,5 +1,5 @@
 ---
-name: sermon-search
+name: message-search
 description: Search and cite local Message Search sermons, retrieve exact passage text or spans, and manage user-requested notes and highlights through the local sermon API.
 ---
 

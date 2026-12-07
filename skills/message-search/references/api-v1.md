@@ -11,11 +11,11 @@ Use the service from the local host. Use the configured loopback origin if it di
 | GET /api/v1/health | 200 with `{"status":"ok"}` |
 | GET /api/v1/search | 200 with `items`, `limit`, `offset`, and nullable `nextOffset` |
 | GET /api/v1/sermons/{sermonId} | 200 with `sermonId`, `title`, `dateCode`, and current `passages` in reading order |
-| GET /api/v1/passages/{passageId} | 200 with canonical `text`, `citation`, and ordered `spans` |
+| GET /api/v1/passages/{passageId} | 200 with canonical `text`, `citation`, ordered `spans`, and nullable `currentPassageId` |
 
 Search accepts a nonblank `q`, a `limit` from 1 through 100 (default 20), and a nonnegative `offset` (default 0). Words use implicit AND, double quotes delimit contiguous phrases, other punctuation separates tokens, and matching is case-insensitive. Each item contains a plain-text `snippet` and a `citation`. Results are sorted by descending relevance, with ties in ascending passage ID order.
 
-A citation contains `sermonId`, `passageId`, `title`, `dateCode`, and the one-based `passageNumber`. Treat IDs as opaque and encode them when used as path segments or query parameters. A direct passage lookup still resolves a superseded ID to its original text and spans. Search and sermon reads use current versions.
+A citation contains `sermonId`, `passageId`, `title`, `dateCode`, and the one-based `passageNumber`. Treat IDs as opaque and encode them when used as path segments or query parameters. A direct passage lookup still resolves a superseded ID to its original text and spans. Search and sermon reads use current versions. In a direct passage response, `currentPassageId` equals the requested ID for a current passage, names its replacement if superseded, and is null when no current version exists.
 
 Each span has a passage-scoped `spanId` and zero-based, half-open UTF-16 offsets `start` and `end`. Copy a span from the canonical passage string using exactly those offsets.
 
@@ -37,11 +37,11 @@ curl --noproxy '*' --include --max-time 10 --get "$origin/api/v1/search" \
 
 List with optional `passageId` and `sort`. The default `sort=created` orders by creation time and then ID. `sort=sermon` orders by title, passage number, creation time, and ID, all ascending.
 
-Send JSON with `Content-Type: application/json` for POST and PATCH. Local agents can omit the `Origin` header. To create an annotation, send `passageId`, `anchor`, `kind`, `body`, and `color`. A `note` needs a nonblank body and a null color. A `highlight` needs a null body and a `#RRGGBB` color. The stored response adds an opaque `annotationId` and UTC timestamps `createdAt` and `updatedAt`.
+Send JSON with `Content-Type: application/json` for POST and PATCH. Local agents can omit the `Origin` header. A mismatched Origin on POST, PATCH, or DELETE returns `403 forbidden_origin`. To create an annotation, send `passageId`, `anchor`, `kind`, `body`, and `color`. A `note` needs a nonblank body and a null color. A `highlight` needs a null body and a `#RRGGBB` color. The stored response adds an opaque `annotationId` and UTC timestamps `createdAt` and `updatedAt`.
 
 For a span, send `{"type":"span","spanId":"sp1"}` using a span from the target passage. For a range, send `{"type":"range","start":3,"end":9,"quote":"Listen"}` against a passage such as `🔔 Listen.`. The range must be nonempty, in bounds, on Unicode scalar boundaries, and select an exact quote. The emoji uses two UTF-16 code units. In JavaScript, verify `text.slice(start, end) === quote` and check that neither boundary splits a surrogate pair.
 
-New annotations target current passages. Existing annotations retain their original targets after a correction. PATCH takes any changed `anchor`, `body`, or `color`. The server validates the merged record. The passage ID, annotation ID, kind, and creation timestamp are immutable. DELETE has no response body to parse.
+New annotations target current passages. Existing annotations retain their original targets after a correction. A content-only edit can preserve the historical anchor. Creating an annotation or submitting a replacement anchor on a superseded passage returns `422 invalid_anchor`. PATCH takes any changed `anchor`, `body`, or `color`. Omitted fields retain their saved values. An explicit null for body or color clears that field only if the merged record remains valid. Null anchors and supplied immutable fields return `400 invalid_request`. The server validates the merged record. The passage ID, annotation ID, kind, and creation timestamp are immutable. DELETE has no response body to parse.
 
 For example, a note on the whole example span can use this POST body:
 
@@ -68,6 +68,7 @@ Errors use `{"error":{"code":"…","message":"…"}}`.
 | Status | Code | Condition |
 | --- | --- | --- |
 | 400 | `invalid_request` | Malformed input or invalid parameters |
+| 403 | `forbidden_origin` | Supplied Origin does not match the service origin for an annotation write |
 | 404 | `not_found` | Unknown resource |
 | 422 | `invalid_anchor` | Range or span does not resolve on the target passage |
 | 503 | `unavailable` | Database unavailable |
