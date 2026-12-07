@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["now", "std"] }
+uuid = { version = "1.29.3", features = ["v4"] }
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 
 [dev-dependencies]

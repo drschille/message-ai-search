@@ -51,15 +51,7 @@ impl ReadStore {
     /// Retrieve a passage by ID, including a historical version.
     pub fn passage(&self, id: &str) -> Result<Option<Passage>, StoreError> {
         let tx = self.db.unchecked_transaction()?;
-        let passage = tx
-            .query_row(
-                "SELECT lp.sermon_id, pv.id, pv.title, pv.date_code, pv.passage_number, pv.text
-             FROM passage_versions pv JOIN logical_passages lp ON lp.id = pv.logical_id
-             WHERE pv.id = ?1",
-                [id],
-                |row| read_passage(&tx, row),
-            )
-            .optional()?;
+        let passage = find_passage(&tx, id)?;
         tx.commit()?;
         Ok(passage)
     }
@@ -89,6 +81,17 @@ impl ReadStore {
         tx.commit()?;
         Ok(sermon)
     }
+}
+
+pub(crate) fn find_passage(db: &Connection, id: &str) -> rusqlite::Result<Option<Passage>> {
+    db.query_row(
+        "SELECT lp.sermon_id, pv.id, pv.title, pv.date_code, pv.passage_number, pv.text
+         FROM passage_versions pv JOIN logical_passages lp ON lp.id = pv.logical_id
+         WHERE pv.id = ?1",
+        [id],
+        |row| read_passage(db, row),
+    )
+    .optional()
 }
 
 fn read_passage(db: &Connection, row: &Row<'_>) -> rusqlite::Result<Passage> {
