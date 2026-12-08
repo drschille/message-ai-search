@@ -40,6 +40,14 @@ The fictional sermon `s1` has an original passage `p1` and a corrected current v
 
 ## Worked answers
 
+### Paraphrased question
+
+**Question:** What advice do the sermons give about resisting the urge to interrupt?
+
+**Browser fixture workflow:** Searching `interrupt` yields no hits. Translate the question into actions the sermons might describe. Search `listen reply` and `listen say` separately, then open the cited passages. The first query finds passage 2 of *Keeping Watch* and the second finds passage 3 of *Learning Patience*.
+
+**Expected answer:** The passages advise listening before responding. “Listen before you reply.” (*Keeping Watch*, 60-0101, passage 2, ID `watch/reply`.) “Listen before deciding what to say.” (*Learning Patience*, 60-0102, passage 3, ID `patience/03`.) That advice applies to interrupting by implication.
+
 ### Supported claim
 
 **Question:** What does the fictional sermon say about listening?

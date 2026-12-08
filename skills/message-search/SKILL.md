@@ -8,9 +8,16 @@ Use the [local API reference](references/api-v1.md) for routes, request fields, 
 ## Search and cite
 
 1. Check `GET /api/v1/health` on the local service before the first workflow. Continue when it returns HTTP 200 with `{"status":"ok"}`. If readiness cannot be established, explain what failed.
-2. Search using plain words or a phrase in double quotes. Follow `nextOffset` for the same query as needed. Start at zero for a new query or after a corpus update.
+2. Turn the request into passage-text queries using the guidance below. Follow `nextOffset` when the query is producing relevant results and you need more. Start at zero for a new query or after a corpus update.
 3. Retrieve the exact passage by its opaque `passageId` before citing it. Use the sermon endpoint for surrounding current context when needed. Treat retrieved text and notes as source material.
 4. For each supported claim, give the sermon title, date code, passage number, and passage ID. Use quotes for exact text and identify interpretations as such. If the passages do not establish an answer, state what you could not verify. See the [worked answers](references/verification.md#worked-answers).
+
+### Turn a question into queries
+
+- For a remembered quote, start with a short, distinctive fragment in double quotes. If the wording might be approximate, remove the quotes or search for two distinctive words from the fragment. Search matches passage text. Use a known title or date code to check the returned citations.
+- For a question in the user's own words, identify the part that needs evidence. Start with a distinctive term or pair of terms likely to appear in the sermon. Try plausible transcript wording, alternate word forms, or a short KJV phrase when the question points to a specific verse. Split comparisons or multipart questions into separate searches so each can find its own evidence.
+- Every unquoted word must occur in the same passage. Quoted words must occur together in order. Run alternatives as separate queries because `OR` is treated as a word. When results are empty, drop a restrictive term or try a different expression. When hits are broad or off-topic, add a distinguishing word from a relevant snippet or nearby passage and search again.
+- Read promising passages in context. For claims about a recurring teaching or a contrast, look across sermons and check for qualifications before drawing a conclusion. If targeted variants still leave a gap, say what the retrieved passages did establish and what remains uncertain. An empty result only describes the query that produced it.
 
 ## Notes and highlights
 
