@@ -10,7 +10,7 @@ use axum::{
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{Citation, Passage, Sermon, Span};
+use crate::{Citation, Passage, Sermon, Span, query::SearchMode};
 
 use super::{ApiError, ServiceState};
 
@@ -18,6 +18,7 @@ pub(super) fn routes() -> Router<ServiceState> {
     Router::new()
         .route("/api/v1/health", get(health))
         .route("/api/v1/search", get(search).fallback(query_search))
+        .route("/api/v1/search/vocabulary", get(vocabulary))
         .route("/api/v1/sermons/{sermon_id}", get(sermon))
         .route("/api/v1/passages/{passage_id}", get(passage))
 }
@@ -39,6 +40,10 @@ struct SearchQuery {
     limit: Option<u32>,
     #[serde(default, deserialize_with = "present_value")]
     offset: Option<i64>,
+    #[serde(default, deserialize_with = "present_value")]
+    mode: Option<String>,
+    #[serde(rename = "includeText", default, deserialize_with = "present_value")]
+    include_text: Option<bool>,
 }
 
 fn present_value<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
@@ -62,10 +67,59 @@ struct SearchResponse {
     next_offset: Option<i64>,
 }
 
+#[derive(Deserialize)]
+struct VocabularyQuery {
+    term: String,
+    #[serde(default, deserialize_with = "present_value")]
+    limit: Option<u32>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VocabularyResponse {
+    term: String,
+    passage_count: u32,
+    suggestions: Vec<VocabularySuggestionResponse>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VocabularySuggestionResponse {
+    term: String,
+    passage_count: u32,
+    distance: u8,
+}
+
+async fn vocabulary(
+    State(state): State<ServiceState>,
+    query: Result<Query<VocabularyQuery>, QueryRejection>,
+) -> Result<Json<VocabularyResponse>, ApiError> {
+    let Query(VocabularyQuery { term, limit }) =
+        query.map_err(|_| ApiError::invalid_request("Invalid vocabulary query parameters."))?;
+    let result = state
+        .with_store(move |store| store.lookup_vocabulary(&term, limit.unwrap_or(10)))
+        .await?;
+    Ok(Json(VocabularyResponse {
+        term: result.term,
+        passage_count: result.passage_count,
+        suggestions: result
+            .suggestions
+            .into_iter()
+            .map(|item| VocabularySuggestionResponse {
+                term: item.term,
+                passage_count: item.passage_count,
+                distance: item.distance,
+            })
+            .collect(),
+    }))
+}
+
 #[derive(Serialize)]
 struct SearchItem {
     snippet: String,
     citation: CitationResponse,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -132,10 +186,29 @@ async fn query_search(State(state): State<ServiceState>, request: Request) -> Re
 
 async fn run_search(
     state: ServiceState,
-    SearchQuery { q, limit, offset }: SearchQuery,
+    SearchQuery {
+        q,
+        limit,
+        offset,
+        mode,
+        include_text,
+    }: SearchQuery,
 ) -> Result<Json<SearchResponse>, ApiError> {
+    let mode = match mode.as_deref().unwrap_or("plain") {
+        "plain" => SearchMode::Plain,
+        "boolean" => SearchMode::Boolean,
+        _ => return Err(ApiError::invalid_request("Invalid search mode.")),
+    };
     let page = state
-        .with_store(move |store| store.search(&q, limit.unwrap_or(20), offset.unwrap_or(0)))
+        .with_store(move |store| {
+            store.search_with_options(
+                &q,
+                mode,
+                limit.unwrap_or(20),
+                offset.unwrap_or(0),
+                include_text.unwrap_or(false),
+            )
+        })
         .await?;
     Ok(Json(SearchResponse {
         items: page
@@ -144,6 +217,7 @@ async fn run_search(
             .map(|item| SearchItem {
                 snippet: item.snippet,
                 citation: item.citation.into(),
+                text: item.text,
             })
             .collect(),
         limit: page.limit,

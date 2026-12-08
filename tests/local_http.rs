@@ -192,6 +192,7 @@ async fn search_exposes_ranked_pages_and_structured_validation_errors() {
     for key in ["passageId", "sermonId"] {
         assert!(first["citation"][key].is_string());
     }
+    assert!(first.get("text").is_none());
 
     let page1 = server.get(&format!("{query}&limit=1"), 200).await;
     assert_eq!(page1["items"], json!([first]));
@@ -200,11 +201,108 @@ async fn search_exposes_ranked_pages_and_structured_validation_errors() {
     assert_eq!(page2["items"], json!([all["items"][1]]));
     assert_eq!(page2["offset"], 1);
     assert!(page2["nextOffset"].is_null());
+    let with_text = server.get(&format!("{query}&includeText=true"), 200).await;
+    assert_eq!(
+        with_text["items"].as_array().unwrap().len(),
+        all["items"].as_array().unwrap().len()
+    );
+    for (default_item, projected_item) in all["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(with_text["items"].as_array().unwrap())
+    {
+        assert_eq!(default_item["citation"], projected_item["citation"]);
+        assert_eq!(default_item["snippet"], projected_item["snippet"]);
+        let passage_id = projected_item["citation"]["passageId"].as_str().unwrap();
+        let direct = server
+            .get(&format!("/api/v1/passages/{passage_id}"), 200)
+            .await;
+        assert_eq!(projected_item["text"], direct["text"]);
+    }
+    let projected_page1 = server
+        .get(&format!("{query}&limit=1&includeText=true"), 200)
+        .await;
+    assert_eq!(
+        projected_page1["items"][0]["citation"],
+        page1["items"][0]["citation"]
+    );
+    let query_projected = server
+        .query_search()
+        .json(&json!({"q": "\"KEEP watch\" listen", "includeText": true}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(query_projected.status(), 200);
+    assert_eq!(query_projected.json::<Value>().await.unwrap(), with_text);
     let empty = server.get("/api/v1/search?q=unmatched", 200).await;
     assert_eq!(
         empty,
         json!({"items": [], "limit": 20, "offset": 0, "nextOffset": null})
     );
+
+    let boolean_query = r#"listen AND (watch OR "what to say") NOT music"#;
+    let get_boolean = server
+        .get("/api/v1/search?q=listen%20AND%20%28watch%20OR%20%22what%20to%20say%22%29%20NOT%20music&mode=boolean", 200)
+        .await;
+    assert_eq!(get_boolean["items"].as_array().unwrap().len(), 3);
+    let query_response = server
+        .query_search()
+        .json(&json!({"q": boolean_query, "mode": "boolean"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(query_response.status(), 200);
+    assert_eq!(query_response.json::<Value>().await.unwrap(), get_boolean);
+    assert_eq!(
+        server.get("/api/v1/search?q=faith%20OR%20hope", 200).await["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    assert_eq!(
+        server
+            .get("/api/v1/search?q=listen&mode=unknown", 400)
+            .await["error"]["code"],
+        "invalid_request"
+    );
+
+    let vocabulary = server
+        .get("/api/v1/search/vocabulary?term=LISTEN", 200)
+        .await;
+    assert_eq!(vocabulary["term"], "listen");
+    assert_eq!(vocabulary["passageCount"], 3);
+    let spelling = server
+        .get("/api/v1/search/vocabulary?term=litsen&limit=1", 200)
+        .await;
+    assert_eq!(spelling["passageCount"], 0);
+    assert_eq!(spelling["suggestions"].as_array().unwrap().len(), 1);
+    assert_eq!(spelling["suggestions"][0]["term"], "listen");
+    assert_eq!(spelling["suggestions"][0]["distance"], 1);
+    assert_eq!(
+        server
+            .get("/api/v1/search/vocabulary?term=litsen&limit=1", 200)
+            .await,
+        spelling
+    );
+    assert_eq!(
+        server
+            .get("/api/v1/search/vocabulary?term=zzzzzz", 200)
+            .await["suggestions"],
+        json!([])
+    );
+    for route in [
+        "/api/v1/search/vocabulary",
+        "/api/v1/search/vocabulary?term=two%20words",
+        "/api/v1/search/vocabulary?term=listen&limit=0",
+        "/api/v1/search/vocabulary?term=listen&limit=21",
+    ] {
+        assert_eq!(
+            server.get(route, 400).await["error"]["code"],
+            "invalid_request"
+        );
+    }
 
     let phrase = "\"KEEP watch\" listen";
     for (criteria, expected) in [
@@ -247,6 +345,8 @@ async fn query_search_returns_json_errors_and_preserves_method_handling() {
         r#"{"q":"watch","limit":101}"#,
         r#"{"q":"watch","limit":null}"#,
         r#"{"q":"watch","offset":-1}"#,
+        r#"{"q":"watch","mode":"unknown"}"#,
+        r#"{"q":"watch","includeText":"yes"}"#,
     ] {
         let response = server
             .query_search()
