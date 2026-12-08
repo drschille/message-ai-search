@@ -1,0 +1,141 @@
+[
+  {
+    "id": "Q01",
+    "question": "What is the remembered line from Hebrews that defines faith as the substance of things hoped for?",
+    "type": ["remembered quote", "exact evidence control"],
+    "expectedPassages": [{"dateCode": "47-0412", "passageNumber": 13, "passageId": "830006d689c6d09ae306003a601be260"}],
+    "baseline": [{"query": "faith substance hoped evidence", "found": true, "matches": [{"passageId": "830006d689c6d09ae306003a601be260", "rank": 6}]}]
+  },
+  {
+    "id": "Q02",
+    "question": "I remember a line like ‘nothing will stand before your prayer.’ Which passage gives the actual wording and its condition?",
+    "type": ["approximate remembered quote"],
+    "expectedPassages": [{"dateCode": "47-1123", "passageNumber": 19, "passageId": "1f6ac4e9ebf5700cb2010cff8bec141d"}],
+    "baseline": [{"query": "\"stand before your prayer\"", "found": true, "matches": [{"passageId": "1f6ac4e9ebf5700cb2010cff8bec141d", "rank": 1}]}]
+  },
+  {
+    "id": "Q03",
+    "question": "What did the speaker say God sent into the world as the Savior?",
+    "type": ["alternate spelling", "remembered wording"],
+    "expectedPassages": [{"dateCode": "47-0412", "passageNumber": 68, "passageId": "f774d3b2cf65a2bb7284aa2fa22149ce"}],
+    "baseline": [{"query": "Savior", "found": false}]
+  },
+  {
+    "id": "Q04",
+    "question": "How should believers from different churches act so people outside can recognize their love for Jesus?",
+    "type": ["low-overlap paraphrase"],
+    "expectedPassages": [{"dateCode": "47-1123", "passageNumber": 21, "passageId": "fed1781896bf8a8dd92950c77aacc5e3"}],
+    "baseline": [{"query": "people love Jesus together", "found": true, "matches": [{"passageId": "fed1781896bf8a8dd92950c77aacc5e3", "rank": 2}]}]
+  },
+  {
+    "id": "Q05",
+    "question": "Why, according to the sermon, did Jesus not cure everyone who came to him?",
+    "type": ["paraphrase"],
+    "expectedPassages": [{"dateCode": "47-1123", "passageNumber": 7, "passageId": "8b0d6437b309692ee329347133dad4b7"}],
+    "baseline": [{"query": "heal all people", "found": true, "matches": [{"passageId": "8b0d6437b309692ee329347133dad4b7", "rank": 2}]}]
+  },
+  {
+    "id": "Q06",
+    "question": "What does he say a person must do after being healed to avoid returning to a worse condition?",
+    "type": ["low-overlap paraphrase"],
+    "expectedPassages": [{"dateCode": "47-1123", "passageNumber": 11, "passageId": "fe327d13fa317bfa3efe3de6fb654b3a"}],
+    "baseline": [{"query": "healed believe serve", "found": true, "matches": [{"passageId": "fe327d13fa317bfa3efe3de6fb654b3a", "rank": 1}]}]
+  },
+  {
+    "id": "Q07",
+    "question": "Across the two sermons, what role do faith and trust play in receiving healing?",
+    "type": ["multi-sermon synthesis"],
+    "expectedPassages": [
+      {"dateCode": "47-0412", "passageNumber": 59, "passageId": "5bc6b571b4243291204f999d682bae5e"},
+      {"dateCode": "47-1123", "passageNumber": 11, "passageId": "fe327d13fa317bfa3efe3de6fb654b3a"}
+    ],
+    "baseline": [
+      {"query": "\"according to your faith\"", "found": true, "matches": [{"passageId": "5bc6b571b4243291204f999d682bae5e", "rank": 1}]},
+      {"query": "faith serve trust", "found": true, "matches": [{"passageId": "fe327d13fa317bfa3efe3de6fb654b3a", "rank": 1}]}
+    ]
+  },
+  {
+    "id": "Q08",
+    "question": "How do the sermons describe churches cooperating despite their differences?",
+    "type": ["multi-sermon synthesis", "low-overlap paraphrase"],
+    "expectedPassages": [
+      {"dateCode": "47-1123", "passageNumber": 21, "passageId": "fed1781896bf8a8dd92950c77aacc5e3"},
+      {"dateCode": "47-1207", "passageNumber": 3, "passageId": "656c36cf2834a451be8917ac6f28d0a7"}
+    ],
+    "baseline": [
+      {"query": "churches criticize together", "found": false, "matches": []},
+      {"query": "one heart mind church", "found": true, "matches": [{"passageId": "fed1781896bf8a8dd92950c77aacc5e3", "rank": 1}, {"passageId": "656c36cf2834a451be8917ac6f28d0a7", "rank": 3}]}
+    ]
+  },
+  {
+    "id": "Q09",
+    "question": "What point does the speaker make by comparing Canadians and Americans about healing?",
+    "type": ["alternate spelling", "paraphrase"],
+    "expectedPassages": [{"dateCode": "47-1123", "passageNumber": 18, "passageId": "c92f63e8eb5e795daa9a0abc6a474af4"}],
+    "baseline": [{"query": "Canadain healing", "found": false}]
+  },
+  {
+    "id": "Q10",
+    "question": "What does the speaker say healing depends on rather than a person's Christian status?",
+    "type": ["low-overlap paraphrase"],
+    "expectedPassages": [{"dateCode": "47-1123", "passageNumber": 13, "passageId": "cfff3a285f7edb30c7e1b86bc451b996"}],
+    "baseline": [{"query": "heals Christian faith", "found": true, "matches": [{"passageId": "cfff3a285f7edb30c7e1b86bc451b996", "rank": 1}]}]
+  },
+  {
+    "id": "Q11",
+    "question": "What percentage of prayer-card cases does he report as healed, and does that passage establish that all remained well long term?",
+    "type": ["evidence-gap", "scope and inference"],
+    "expectedPassages": [{"dateCode": "47-1123", "passageNumber": 17, "passageId": "db74da6b0f51cbeb4e391805a490d90b"}],
+    "evidenceGap": "The passage reports meeting-level percentages and some later testimonies, but gives no denominator for all cases or long-term follow-up for all of them.",
+    "baseline": [{"query": "ninety eight percent healed", "found": true, "matches": [{"passageId": "db74da6b0f51cbeb4e391805a490d90b", "rank": 1}]}]
+  },
+  {
+    "id": "Q12",
+    "question": "Which doctors are named as certifying the reported healing cases?",
+    "type": ["evidence-gap", "scope and inference"],
+    "expectedPassages": [{"dateCode": "47-1123", "passageNumber": 42, "passageId": "07e6e16360e17969fa0b4a48be90399e"}],
+    "evidenceGap": "The passage mentions doctors' statements but does not name doctors.",
+    "baseline": [{"query": "doctor statements definite healings", "found": true, "matches": [{"passageId": "07e6e16360e17969fa0b4a48be90399e", "rank": 1}]}]
+  },
+  {
+    "id": "Q13",
+    "question": "Can miraculous cures be used as demonstrations of the speaker's own power?",
+    "type": ["low-overlap paraphrase", "distinguish claim from inference"],
+    "expectedPassages": [
+      {"dateCode": "47-1123", "passageNumber": 7, "passageId": "8b0d6437b309692ee329347133dad4b7"},
+      {"dateCode": "47-1123", "passageNumber": 67, "passageId": "8e8b50b489f32446a9b9b8c21cc71787"}
+    ],
+    "baseline": [{"query": "gift miracles believe invisible", "found": false}]
+  },
+  {
+    "id": "Q14",
+    "question": "How does the sermon both define faith and illustrate certainty about something that cannot be seen?",
+    "type": ["multi-passage synthesis", "remembered quote"],
+    "expectedPassages": [
+      {"dateCode": "47-0412", "passageNumber": 13, "passageId": "830006d689c6d09ae306003a601be260"},
+      {"dateCode": "47-0412", "passageNumber": 49, "passageId": "49f76879217aaf8d5e6c53a25a08284c"}
+    ],
+    "baseline": [
+      {"query": "faith substance evidence", "found": true, "matches": [{"passageId": "830006d689c6d09ae306003a601be260", "rank": 6}, {"passageId": "49f76879217aaf8d5e6c53a25a08284c", "rank": 9}]},
+      {"query": "Bible knife faith", "found": true, "matches": [{"passageId": "49f76879217aaf8d5e6c53a25a08284c", "rank": 1}]}
+    ]
+  },
+  {
+    "id": "Q15",
+    "question": "Compare the preacher's role with the source of healing power described in these passages. What is stated directly, and what would be an inference?",
+    "type": ["multi-sermon synthesis", "claim versus inference"],
+    "expectedPassages": [
+      {"dateCode": "47-1123", "passageNumber": 67, "passageId": "8e8b50b489f32446a9b9b8c21cc71787"},
+      {"dateCode": "47-0412", "passageNumber": 68, "passageId": "f774d3b2cf65a2bb7284aa2fa22149ce"}
+    ],
+    "baseline": [{"query": "Peter gift healing savior", "found": false}]
+  },
+  {
+    "id": "Q16",
+    "question": "How many people healed at the Phoenix service are documented as still well six months later?",
+    "type": ["evidence-gap", "scope and inference"],
+    "expectedPassages": [{"dateCode": "47-1123", "passageNumber": 17, "passageId": "db74da6b0f51cbeb4e391805a490d90b"}],
+    "evidenceGap": "The passage describes Winnipeg and Vancouver follow-up, not a six-month Phoenix count.",
+    "baseline": [{"query": "Phoenix healed six months count", "found": false}]
+  }
+]
