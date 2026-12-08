@@ -40,13 +40,33 @@ The fictional sermon `s1` has an original passage `p1` and a corrected current v
 
 ## Worked answers
 
+### Retrieval checks
+
+The repository's fixed retrieval set is [`evaluation/sermon-questions.json`](../../../evaluation/sermon-questions.json). Use its question text unchanged for a before-and-after comparison. The baseline notes in [`search-evaluation-baseline.md`](../../../docs/search-evaluation-baseline.md) identify the expected passages and plain-search misses.
+
+For a spelling check, `Savior` can be absent even when `Saviour` is indexed. Look up the supplied form, inspect the suggestions, search the transcript spelling, and open the returned passage by ID. A vocabulary suggestion alone is not evidence for an answer.
+
+For a low-overlap paraphrase such as “How should believers from different churches act so people outside can recognize their love for Jesus?”, translate the idea into likely transcript wording such as `people love Jesus together`. Search focused alternatives, then verify the full passage. The answer should say the text calls for unity and love; applying that teaching to a different situation is an interpretation.
+
+For a question that needs several sermons, such as how faith and trust relate to healing, search each likely expression and read passages from each sermon before synthesizing. Attribute each statement to its own citation.
+
+For an evidence-gap check, a retrieved passage about a healing percentage does not establish a six-month outcome for a different meeting. State the reported percentage and identify which meeting it concerns, then say that the requested outcome could not be verified.
+
 ### Paraphrased question
 
 **Question:** What advice do the sermons give about resisting the urge to interrupt?
 
-**Browser fixture workflow:** Searching `interrupt` yields no hits. Translate the question into actions the sermons might describe. Search `listen reply` and `listen say` separately, then open the cited passages. The first query finds passage 2 of *Keeping Watch* and the second finds passage 3 of *Learning Patience*.
+**Fixture workflow:** Searching `interrupt` in plain mode yields no hits. Translate the question into likely sermon wording and combine alternatives with `mode=boolean`: `listen AND (reply OR "what to say")`. Request `limit=100&includeText=true` if snippets are too short to review, then open each cited passage by ID before quoting. The results include passage 2 of *Keeping Watch* and passage 3 of *Learning Patience*.
 
 **Expected answer:** The passages advise listening before responding. “Listen before you reply.” (*Keeping Watch*, 60-0101, passage 2, ID `watch/reply`.) “Listen before deciding what to say.” (*Learning Patience*, 60-0102, passage 3, ID `patience/03`.) That advice applies to interrupting by implication.
+
+### Alternate spelling
+
+**Question:** Find the passage about listening, even if the remembered spelling is wrong.
+
+**Fixture workflow:** `GET /api/v1/search/vocabulary?term=litsen` returns `listen` as an indexed suggestion. Search for `listen`, then retrieve the returned passage ID. The exact phrase control `"Listen before you reply."` also finds passage 2 of *Keeping Watch*.
+
+**Expected answer:** The passage says, “Listen before you reply.” (*Keeping Watch*, 60-0101, passage 2, ID `watch/reply`.)
 
 ### Supported claim
 

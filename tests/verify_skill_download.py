@@ -103,6 +103,20 @@ def api(origin, path, *, method="GET", payload=None, status=200):
 
 def verify_workflows(origin, binaries, workspace, database):
     assert api(origin, "/health") == {"status": "ok"}
+    assert api(origin, "/search?" + urlencode({"q": "interrupt"}))["items"] == []
+    expanded = api(origin, "/search?" + urlencode({
+        "q": 'listen AND (reply OR "what to say")', "mode": "boolean",
+        "limit": 100, "includeText": "true",
+    }))
+    assert len(expanded["items"]) == 1
+    assert expanded["items"][0]["text"] == "🔔 Listen. Listen before you reply. Listen before deciding what to say."
+    assert api(origin, "/search/vocabulary?" + urlencode({"term": "litsen"}))["suggestions"][0]["term"] == "listen"
+    assert api(origin, "/search?" + urlencode({"q": "litsen"}))["items"] == []
+    spelling_hits = api(origin, "/search?" + urlencode({"q": "listen", "limit": 100}))["items"]
+    assert len(spelling_hits) == 1
+    exact_quote = api(origin, "/search?" + urlencode({"q": '"Listen before you reply."'}))["items"]
+    assert len(exact_quote) == 1 and exact_quote[0]["citation"]["passageId"] == expanded["items"][0]["citation"]["passageId"]
+    assert api(origin, "/search?" + urlencode({"q": "meeting postponed"}))["items"] == []
     hits = api(origin, "/search?" + urlencode({"q": "listen"}))["items"]
     assert len(hits) == 1
     citation = hits[0]["citation"]
@@ -110,7 +124,7 @@ def verify_workflows(origin, binaries, workspace, database):
     path = "/passages/" + quote(passage_id, safe="")
     filter_path = "/annotations?" + urlencode({"passageId": passage_id})
     original = api(origin, path)
-    assert original["citation"] == citation and original["text"] == "🔔 Listen."
+    assert original["citation"] == citation and original["text"] == "🔔 Listen. Listen before you reply. Listen before deciding what to say."
     payload = {
         "passageId": passage_id, "kind": "highlight", "body": None, "color": "#FFD54F",
         "anchor": {"type": "range", "start": 3, "end": 9, "quote": "Listen"},
@@ -119,13 +133,13 @@ def verify_workflows(origin, binaries, workspace, database):
     assert api(origin, filter_path) == [saved]
     annotation_path = "/annotations/" + quote(saved["annotationId"], safe="")
 
-    import_fixture(binaries, workspace, database, "🔔 Please Listen.")
+    import_fixture(binaries, workspace, database, "🔔 Please Listen. Listen before you reply. Listen before deciding what to say.")
     historical = api(origin, path)
     assert historical["text"] == original["text"] and historical["spans"] == original["spans"]
     current_id = historical["currentPassageId"]
     assert current_id != passage_id
     current = api(origin, "/passages/" + quote(current_id, safe=""))
-    assert current["text"] == "🔔 Please Listen."
+    assert current["text"] == "🔔 Please Listen. Listen before you reply. Listen before deciding what to say."
     assert api(origin, filter_path) == [saved]
     updated = api(origin, annotation_path, method="PATCH", payload={"color": "#81C784"})
     assert updated["color"] == "#81C784" and updated["anchor"] == saved["anchor"]
@@ -143,12 +157,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix="message-search-skill-") as directory:
         workspace = Path(directory)
         database = workspace / "test.sqlite"
-        import_fixture(binaries, workspace, database, "🔔 Listen.")
+        import_fixture(binaries, workspace, database, "🔔 Listen. Listen before you reply. Listen before deciding what to say.")
         with running_service(binaries / "serve-message-search", workspace, database) as origin:
             verify_download(origin, workspace)
             verify_workflows(origin, binaries, workspace, database)
     assert not workspace.exists()
-    print("Verified download, citation lookup, annotation CRUD, historical anchors, and empty search.")
+    print("Verified skill download, Boolean expansion, spelling lookup, exact quotes, evidence gaps, citations, and annotations.")
 
 
 if __name__ == "__main__":
