@@ -1,6 +1,6 @@
 # Message Search architecture
 
-This guide shows how the repository is organized, how the service reads the bundled corpus, and how a browser or API client reaches the data. The current service architecture is implemented. Auth0 and startup progress are **planned, not implemented yet**; see the [Auth0 proposal](../openspec/changes/add-auth0-authentication/proposal.md) and [startup progress proposal](../openspec/changes/add-startup-progress-indicator/proposal.md).
+This guide shows how the repository is organized, how the service reads the bundled corpus, and how a browser or API client reaches the data. Auth0 listener guards, token validation, browser login, and per-user annotation storage are implemented. Startup progress remains planned; see the [startup progress proposal](../openspec/changes/add-startup-progress-indicator/proposal.md).
 
 ## Project structure
 
@@ -61,9 +61,9 @@ The browser and API share an origin. An agent can call the JSON API directly. In
 
 The startup sequence below reflects current behavior. The separate startup progress proposal adds stderr messages for extraction and sermon import counts before the API begins listening.
 
-### Planned Auth0 layer for network deployments
+### Auth0 layer for network deployments
 
-The Auth0 proposal keeps loopback-only use available without login. A network-exposed listener will require Auth0 configuration and reject data requests without a valid bearer access token. The health endpoint and public browser configuration bootstrap remain unauthenticated; sermon and annotation data routes require a token.
+Loopback-only use remains available without login. A network-exposed listener requires Auth0 configuration and rejects data requests without a valid bearer access token. The health endpoint and public browser configuration bootstrap remain unauthenticated; sermon and annotation data routes require a token.
 
 ```mermaid
 flowchart LR
@@ -123,7 +123,7 @@ sequenceDiagram
     DB-->>Browser: Passage text and spans
 ```
 
-### Sign in and use a network deployment (planned)
+### Sign in and use a network deployment
 
 ```mermaid
 sequenceDiagram
@@ -148,7 +148,7 @@ sequenceDiagram
     DB-->>Browser: Search/read response
 ```
 
-### Keep annotations private and migrate old notes (planned)
+### Keep annotations private and migrate old notes
 
 ```mermaid
 flowchart TD
@@ -160,7 +160,7 @@ flowchart TD
     G --> H[Assigned records become visible to that account]
 ```
 
-Existing annotations will not be automatically claimed by the first person who signs in. The planned migration command preserves annotation IDs, anchors, contents, and timestamps while assigning unowned records to the operator-selected account.
+Existing annotations are not automatically claimed by the first person who signs in. The `migrate-annotations` command preserves annotation IDs, anchors, contents, and timestamps while assigning unowned records to the operator-selected account.
 
 ## Deployment modes
 
@@ -168,6 +168,6 @@ Existing annotations will not be automatically claimed by the first person who s
 | --- | --- | --- |
 | Local bundled app | `127.0.0.1` by default | No login required when Auth0 is not configured |
 | Local API with existing database | `127.0.0.1` by default | No login required when Auth0 is not configured |
-| Network-exposed server | Network interface such as `0.0.0.0` | Planned behavior: startup requires Auth0 configuration |
+| Network-exposed server | Network interface such as `0.0.0.0` | Auth0 configuration is required before startup |
 
-For the exact current routes and JSON contract, see [Local sermon API v1](local-api-contract.md). For the planned authentication behavior and implementation checklist, see [the Auth0 proposal](../openspec/changes/add-auth0-authentication/).
+For the exact current routes and JSON contract, see [Local sermon API v1](local-api-contract.md). For deployment configuration, see the [Auth0 setup](../README.md#enable-auth0-for-network-access).

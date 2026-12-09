@@ -71,4 +71,36 @@ curl -fsS http://127.0.0.1:8987/api/v1/health
 
 Compose builds the executable with the sermon archive embedded, binds the API to the server's network interfaces, and stores the database and extracted corpus in a named volume. The container restarts automatically after a reboot. Restrict port `8987` with your firewall or reverse proxy if it should not be publicly reachable.
 
+### Enable Auth0 for network access
+
+The service permits unauthenticated access only on loopback addresses. Before exposing it through Docker or a Linux network listener, create an Auth0 **Regular Web Application** for the browser and an Auth0 **API** whose identifier is the audience. Configure the application callback URL, logout URL, and web origin to match the service origin (for example, `https://search.example.org/` for all three). Enable the Google and Microsoft social connections in the Auth0 dashboard and enable them for this application if users should see those providers on Universal Login.
+
+Set these environment variables in the deployment environment; the domain, audience, and client ID are public client settings, and no client secret is used by this application:
+
+```sh
+export AUTH0_DOMAIN=your-tenant.example.auth0.com
+export AUTH0_AUDIENCE=https://sermons.example.org/api
+export AUTH0_CLIENT_ID=your-auth0-application-client-id
+docker compose up -d --build
+```
+
+Compose forwards the three values to the container. The bundled `message-search` and `serve-message-search` launch paths share the same listener validation: loopback use can omit Auth0, while a non-loopback bind fails before listening if any setting is missing or empty. For a Linux binary, export the same variables before running `message-search --host 0.0.0.0`.
+
+`GET /auth/config` returns only the public domain, audience, and client ID needed by the browser. Keep the configured callback, logout, and origin URLs aligned with the exact scheme and hostname users visit, including any reverse-proxy HTTPS origin.
+
+Existing annotations stay unassigned and hidden when Auth0 is enabled. Review who should own those records, then assign all still-unowned annotations to that Auth0 subject explicitly:
+
+```sh
+migrate-annotations /var/lib/message-search/message-search.sqlite 'auth0|provider-user-id'
+```
+
+For Docker Compose, run the same operator command against the persistent volume:
+
+```sh
+docker compose run --rm --entrypoint migrate-annotations message-search \
+  /var/lib/message-search/message-search.sqlite 'auth0|provider-user-id'
+```
+
+The command changes only records without an owner. It prints the number assigned; rerunning it is safe and assigns zero records once none remain.
+
 Each versioned GitHub release also publishes ready-to-run Linux binaries for x86_64 and ARM64, with SHA256 checksum files. Download the archive matching the server's architecture, verify it with the adjacent `.sha256` file, extract it, and run `message-search --host 0.0.0.0`.
