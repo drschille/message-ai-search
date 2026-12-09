@@ -1,0 +1,11 @@
+services:
+  message-search:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8987:8987"
+    volumes:
+      - message-search-data:/var/lib/message-search
+
+volumes:
+  message-search-data:

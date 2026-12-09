@@ -44,3 +44,27 @@ curl -fsS --get --data-urlencode 'q=faith' http://127.0.0.1:8987/api/v1/search
 ```
 
 A usable database returns `200` from health, and an empty database returns an empty search page. If SQLite is unavailable, affected requests return a JSON `503`. A later request retries database access on the same listener. See the [v1 contract](docs/local-api-contract.md) for search and passage retrieval.
+
+## Install the bundled application
+
+The `message-search` executable packages `data/sermons.zip`. At first launch it unpacks the sermon JSON files, imports them into a SQLite database, then starts the API. The database and unpacked corpus live in the user's application data directory and persist across launches. Set `MESSAGE_SEARCH_DATA_DIR` or pass `--data-dir` to choose another location. The default port is `8987`; use `--port` to change it.
+
+On macOS, install the published Homebrew formula and run the service in a terminal:
+
+```sh
+brew install drschille/tap/message-search
+message-search
+```
+
+The command above installs from your tap. The formula in [Formula/message-search.rb](Formula/message-search.rb) targets `drschille/MessageSearch`; its versioned source archive and SHA256 must be published and filled in before adding the formula to `drschille/homebrew-tap`.
+
+## Run on a Linux server with Docker Compose
+
+Install Docker Engine with the Compose plugin, then from a checkout containing this repository run:
+
+```sh
+docker compose up -d --build
+curl -fsS http://127.0.0.1:8987/api/v1/health
+```
+
+Compose builds the executable with the sermon archive embedded, binds the API to the server's network interfaces, and stores the database and extracted corpus in a named volume. The container restarts automatically after a reboot. Restrict port `8987` with your firewall or reverse proxy if it should not be publicly reachable.

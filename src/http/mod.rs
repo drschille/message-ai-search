@@ -10,7 +10,7 @@ pub use error::ApiError;
 
 use std::{
     io,
-    net::{Ipv4Addr, SocketAddrV4},
+    net::{Ipv4Addr, SocketAddr, SocketAddrV4},
     path::PathBuf,
     sync::Arc,
 };
@@ -54,7 +54,12 @@ pub struct LocalService {
 impl LocalService {
     /// Start listening on IPv4 loopback. Port zero selects a free port.
     pub async fn bind(database: impl Into<PathBuf>, port: u16) -> io::Result<Self> {
-        let listener = TcpListener::bind(loopback(port)).await?;
+        Self::bind_on(database, loopback(port).into()).await
+    }
+
+    /// Start listening on the supplied address.
+    pub async fn bind_on(database: impl Into<PathBuf>, address: SocketAddr) -> io::Result<Self> {
+        let listener = TcpListener::bind(address).await?;
         let origin = format!("http://{}", listener.local_addr()?);
         let database = Arc::new(Database::new(database.into()));
         let state = ServiceState {
