@@ -56,7 +56,7 @@ brew install drschille/tap/message-search
 message-search
 ```
 
-The command above installs from your tap. The formula in [Formula/message-search.rb](Formula/message-search.rb) targets `drschille/MessageSearch`; its versioned source archive and SHA256 must be published and filled in before adding the formula to `drschille/homebrew-tap`.
+The formula in [Formula/message-ai-search.rb](Formula/message-ai-search.rb) builds the binary from the tagged source repository. Homebrew install is available from `drschille/tap`.
 
 ## Run on a Linux server with Docker Compose
 
