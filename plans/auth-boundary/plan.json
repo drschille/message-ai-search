@@ -1,0 +1,106 @@
+{
+  "project": {
+    "name": "Message Search",
+    "title": "Public Search, Authenticated AI and Annotation Writes",
+    "workspace": "plans/auth-boundary",
+    "description": "Correct the Auth0 boundary so FTS5 search, vocabulary, sermon and passage reads, health, and annotation reads are public. Require sign-in for annotation mutations and future AI requests. Permit network startup without Auth0; leave model invocation outside this plan."
+  },
+  "areas": [
+    {
+      "label": "API/Auth0 contract",
+      "color": "#FBBF24"
+    },
+    {
+      "label": "Rust API and annotation ownership",
+      "color": "#60A5FA"
+    },
+    {
+      "label": "Browser reader",
+      "color": "#F472B6"
+    },
+    {
+      "label": "AI access boundary",
+      "color": "#34D399"
+    },
+    {
+      "label": "Deployment and docs",
+      "color": "#A78BFA"
+    }
+  ],
+  "waves": [
+    "Set the access contract",
+    "Correct backend access",
+    "Align browser and deployment guidance",
+    "Check combined behavior"
+  ],
+  "tasks": [
+    {
+      "id": "AUTH-01",
+      "wave": 1,
+      "area": "API/Auth0 contract",
+      "scope": "M",
+      "title": "Rewrite the Auth0 access contract",
+      "requires": [],
+      "complete": false
+    },
+    {
+      "id": "API-01",
+      "wave": 2,
+      "area": "Rust API and annotation ownership",
+      "scope": "M",
+      "title": "Apply authentication only to protected operations",
+      "requires": [
+        "AUTH-01"
+      ],
+      "complete": false
+    },
+    {
+      "id": "ANN-01",
+      "wave": 2,
+      "area": "Rust API and annotation ownership",
+      "scope": "M",
+      "title": "Make annotation reads public and writes authenticated",
+      "requires": [
+        "AUTH-01"
+      ],
+      "complete": false
+    },
+    {
+      "id": "WEB-01",
+      "wave": 3,
+      "area": "Browser reader",
+      "scope": "M",
+      "title": "Keep browsing available while signed out",
+      "requires": [
+        "API-01",
+        "ANN-01"
+      ],
+      "complete": false
+    },
+    {
+      "id": "OPS-01",
+      "wave": 3,
+      "area": "Deployment and docs",
+      "scope": "M",
+      "title": "Update deployment and API documentation",
+      "requires": [
+        "API-01",
+        "ANN-01"
+      ],
+      "complete": false
+    },
+    {
+      "id": "INT-01",
+      "wave": 4,
+      "area": "API/Auth0 contract",
+      "scope": "M",
+      "title": "Verify public and authenticated flows together",
+      "requires": [
+        "WEB-01",
+        "OPS-01"
+      ],
+      "complete": false
+    }
+  ],
+  "version": 1
+}

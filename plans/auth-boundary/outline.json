@@ -1,0 +1,89 @@
+{
+  "project": {
+    "name": "Message Search",
+    "title": "Public Search, Authenticated AI and Annotation Writes",
+    "workspace": "plans/auth-boundary",
+    "description": "Correct the Auth0 boundary so FTS5 search, vocabulary, sermon and passage reads, health, and annotation reads are public. Require sign-in for annotation mutations and future AI requests. Permit network startup without Auth0; leave model invocation outside this plan."
+  },
+  "areas": [
+    { "label": "API/Auth0 contract", "color": "#FBBF24" },
+    { "label": "Rust API and annotation ownership", "color": "#60A5FA" },
+    { "label": "Browser reader", "color": "#F472B6" },
+    { "label": "AI access boundary", "color": "#34D399" },
+    { "label": "Deployment and docs", "color": "#A78BFA" }
+  ],
+  "waves": [
+    "Set the access contract",
+    "Correct backend access",
+    "Align browser and deployment guidance",
+    "Check combined behavior"
+  ],
+  "tasks": [
+    {
+      "id": "AUTH-01",
+      "wave": 1,
+      "area": "API/Auth0 contract",
+      "scope": "M",
+      "title": "Rewrite the Auth0 access contract",
+      "description": "Update the OpenSpec requirements to match the agreed public-data and authenticated-action boundaries.",
+      "criteria": "- Specify that FTS5 search, vocabulary lookup, sermon and passage reads, health, and annotation reads are public.\n- Specify that annotation creation, update, and deletion require a valid Auth0 identity, and that future AI invocation requests require authentication.\n- Specify that network listeners may start without Auth0 and protected operations remain unavailable without it.\n- State that model invocation and the AI endpoint are outside this plan.",
+      "requires": [],
+      "notes": "Annotation reads expose all records publicly. Preserve the current owner-only mutation rule. AI access here is a contract for a future endpoint; no model or AI endpoint is added."
+    },
+    {
+      "id": "API-01",
+      "wave": 2,
+      "area": "Rust API and annotation ownership",
+      "scope": "M",
+      "title": "Apply authentication only to protected operations",
+      "description": "Replace blanket API authentication and the Auth0-only network startup requirement with operation-specific access checks.",
+      "criteria": "- Requests to search, vocabulary, sermon and passage reads, health, and other ordinary data routes succeed without a bearer token.\n- Network listeners start when Auth0 settings are absent or incomplete.\n- Authenticated route support is reusable for future AI invocation routes; this task adds no AI endpoint.\n- Protected operations reject missing or invalid identities without changing stored data.",
+      "requires": ["AUTH-01"],
+      "notes": "Auth0 settings remain public client configuration; no client secret is exposed. Auth0 absence must not disable public FTS5 or reading APIs."
+    },
+    {
+      "id": "ANN-01",
+      "wave": 2,
+      "area": "Rust API and annotation ownership",
+      "scope": "M",
+      "title": "Make annotation reads public and writes authenticated",
+      "description": "Expose annotation lists to all callers while retaining authenticated, owner-limited mutations.",
+      "criteria": "- Unauthenticated callers can list annotations across owners and filter or sort them using the existing API contract.\n- Create, update, and delete require a valid Auth0 identity.\n- A signed-in user can mutate only annotations owned by that subject; cross-owner mutations resolve as not found.\n- Legacy unassigned annotations remain readable and follow the existing explicit migration behavior for mutations.",
+      "requires": ["AUTH-01"],
+      "notes": "The user approved public annotation reads and sign-in for writes. Preserve owner-only edits from the current Auth0 design unless the user revises that decision."
+    },
+    {
+      "id": "WEB-01",
+      "wave": 3,
+      "area": "Browser reader",
+      "scope": "M",
+      "title": "Keep browsing available while signed out",
+      "description": "Allow the reader's public workflows without login and request sign-in only for protected actions.",
+      "criteria": "- A signed-out user can search, open sermons and passages, and view annotations without a sign-in prompt.\n- Annotation create, edit, and delete actions require sign-in and send the authenticated token.\n- AI controls, when added, request sign-in only when the user invokes AI.\n- Browser coverage verifies the signed-out public flow and authenticated annotation mutation flow.",
+      "requires": ["API-01", "ANN-01"],
+      "notes": "The current browser flow gates all data access on Auth0; remove that global gate while retaining the login flow for protected actions. No AI controls are added by this task."
+    },
+    {
+      "id": "OPS-01",
+      "wave": 3,
+      "area": "Deployment and docs",
+      "scope": "M",
+      "title": "Update deployment and API documentation",
+      "description": "Align listener setup, Auth0 guidance, API behavior, and deployment privacy language with the approved access boundary.",
+      "criteria": "- Document that network deployments can start without Auth0 and serve public non-AI APIs.\n- Document that Auth0 is required for annotation mutations and future AI invocation, while annotation reads are public.\n- Remove guidance that makes Auth0 a prerequisite for exposing search and reading.\n- Keep Docker, Linux, and browser setup instructions consistent with runtime behavior.",
+      "requires": ["API-01", "ANN-01"],
+      "notes": "Update README.md, docs/ai-search-deployment.md, and API contract documentation where access behavior is described."
+    },
+    {
+      "id": "INT-01",
+      "wave": 4,
+      "area": "API/Auth0 contract",
+      "scope": "M",
+      "title": "Verify public and authenticated flows together",
+      "description": "Cover unauthenticated network startup, public data access, and protected annotation mutations in the integrated API and browser behavior.",
+      "criteria": "- Verify network startup without Auth0 and successful unauthenticated search, vocabulary, passage reading, and annotation reads.\n- Verify annotation writes reject absent or invalid identity and valid users can mutate only their own records.\n- Verify signed-out browser browsing and sign-in for annotation mutations.\n- Confirm the public API behavior and Auth0 setup guidance agree.",
+      "requires": ["WEB-01", "OPS-01"],
+      "notes": "AI/model invocation remains outside this plan because no AI endpoint exists yet. The Auth0 access contract for a future AI endpoint is recorded in AUTH-01."
+    }
+  ]
+}
