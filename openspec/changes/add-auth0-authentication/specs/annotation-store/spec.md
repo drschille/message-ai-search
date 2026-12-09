@@ -18,7 +18,7 @@ Annotation reads SHALL return records across owners and remain public. Annotatio
 - **THEN** the stored record is associated with that user's Auth0 subject and update or delete is limited to that subject
 
 ### Requirement: Preserve and explicitly migrate unassigned annotations
-Existing annotations without an owner SHALL remain unassigned and publicly readable until an operator explicitly assigns them to an Auth0 subject. They SHALL NOT be mutable by authenticated users before assignment. Local loopback mode SHALL continue to mutate these records without Auth0.
+Existing annotations without an owner SHALL remain unassigned and publicly readable until an operator explicitly assigns them to an Auth0 subject. They SHALL NOT be mutable by authenticated users before assignment. Loopback mode without Auth0 SHALL keep public reads available, while annotation mutations remain unavailable.
 
 #### Scenario: Enable Auth0 with existing annotations
 - **WHEN** Auth0 is enabled for a database containing unassigned annotations

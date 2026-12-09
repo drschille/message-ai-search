@@ -11,7 +11,7 @@ The service SHALL allow Auth0 to be absent or incompletely configured at startup
 
 #### Scenario: Run locally without Auth0
 - **WHEN** the service binds only to loopback and no Auth0 settings are configured
-- **THEN** it starts with the existing unauthenticated local behavior
+- **THEN** it starts with public reads available while annotation mutations remain unavailable
 
 #### Scenario: Start a network listener without Auth0
 - **WHEN** the service binds to a non-loopback address without complete Auth0 settings

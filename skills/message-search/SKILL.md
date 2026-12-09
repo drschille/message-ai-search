@@ -24,7 +24,7 @@ Use the [local API reference](references/api-v1.md) for routes, request fields, 
 
 ## Notes and highlights
 
-List annotations when requested. Create, update, or delete one only to carry out a user-directed change. Resolve the exact target and use the matching note or highlight payload from the API reference. If more than one record matches a requested edit or deletion, ask which record to change.
+List annotations when requested. Reads are public across owners, so do not treat annotations as private. Create, update, or delete one only to carry out a user-directed change; these writes require a valid Auth0 identity and are limited to the owning account. If no authenticated identity is available, report that the service cannot accept the change. Resolve the exact target and use the matching note or highlight payload from the API reference. If more than one record matches a requested edit or deletion, ask which record to change.
 
 Reopen saved annotations using their original passage IDs. For a user-requested annotation on corrected text, fetch the current passage and calculate a new anchor from that text. With a range, verify the exact quote and both scalar boundaries before sending.
 

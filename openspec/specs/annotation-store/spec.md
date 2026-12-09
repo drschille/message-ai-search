@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The annotation store keeps a user's notes and highlights available across service restarts and associates each annotation with a verifiable passage anchor.
+The annotation store keeps notes and highlights available across service restarts, associates each new annotation with its creator, and validates passage anchors. The API exposes annotation reads publicly while limiting mutations to the owning account.
 
 ## Requirements
 

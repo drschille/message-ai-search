@@ -43,6 +43,8 @@ The equivalent QUERY search sends the same fields as JSON, for example `{"q":"li
 
 ## Annotation routes
 
+Search, vocabulary, sermon and passage reads, health, and annotation reads are public. Annotation lists include records across owners; do not store private information in annotations. POST, PATCH, and DELETE require a valid Auth0 bearer access token. A valid account can update or delete only its own records. Without complete Auth0 configuration, the service still starts and serves reads, but annotation writes return `401 unauthorized`.
+
 | Method and path | Successful response |
 | --- | --- |
 | GET /api/v1/annotations | 200 with an array |
@@ -52,7 +54,7 @@ The equivalent QUERY search sends the same fields as JSON, for example `{"q":"li
 
 List with optional `passageId` and `sort`. The default `sort=created` orders by creation time and then ID. `sort=sermon` orders by title, passage number, creation time, and ID, all ascending.
 
-Send JSON with `Content-Type: application/json` for POST and PATCH. Local agents can omit the `Origin` header. A mismatched Origin on POST, PATCH, or DELETE returns `403 forbidden_origin`. To create an annotation, send `passageId`, `anchor`, `kind`, `body`, and `color`. A `note` needs a nonblank body and a null color. A `highlight` needs a null body and a `#RRGGBB` color. The stored response adds an opaque `annotationId` and UTC timestamps `createdAt` and `updatedAt`.
+Send `Authorization: Bearer <Auth0 access token>` and JSON with `Content-Type: application/json` for POST and PATCH. Local agents can omit the `Origin` header. A mismatched Origin on POST, PATCH, or DELETE returns `403 forbidden_origin`. To create an annotation, send `passageId`, `anchor`, `kind`, `body`, and `color`. A `note` needs a nonblank body and a null color. A `highlight` needs a null body and a `#RRGGBB` color. The stored response adds an opaque `annotationId` and UTC timestamps `createdAt` and `updatedAt`.
 
 For a span, send `{"type":"span","spanId":"sp1"}` using a span from the target passage. For a range, send `{"type":"range","start":3,"end":9,"quote":"Listen"}` against a passage such as `🔔 Listen.`. The range must be nonempty, in bounds, on Unicode scalar boundaries, and select an exact quote. The emoji uses two UTF-16 code units. In JavaScript, verify `text.slice(start, end) === quote` and check that neither boundary splits a surrogate pair.
 
@@ -83,6 +85,7 @@ Errors use `{"error":{"code":"…","message":"…"}}`.
 | Status | Code | Condition |
 | --- | --- | --- |
 | 400 | `invalid_request` | Malformed input or invalid parameters |
+| 401 | `unauthorized` | Annotation mutation without a valid Auth0 bearer access token |
 | 403 | `forbidden_origin` | Supplied Origin does not match the service origin for an annotation write |
 | 404 | `not_found` | Unknown resource |
 | 415 | `unsupported_media_type` | QUERY search requires `Content-Type: application/json`; the response includes `Accept-Query: application/json` |

@@ -71,9 +71,11 @@ curl -fsS http://127.0.0.1:8987/api/v1/health
 
 Compose builds the executable with the sermon archive embedded, binds the API to the server's network interfaces, and stores the database and extracted corpus in a named volume. The container restarts automatically after a reboot. Restrict port `8987` with your firewall or reverse proxy if it should not be publicly reachable.
 
-### Enable Auth0 for network access
+### Enable Auth0 for annotation changes
 
-The service permits unauthenticated access only on loopback addresses. Before exposing it through Docker or a Linux network listener, create an Auth0 **Single Page Application** for the browser and an Auth0 **API** whose identifier is the audience. Configure the application callback URL, logout URL, and web origin to match the service origin (for example, `https://search.example.org` for all three). Enable the Google and Microsoft social connections in the Auth0 dashboard and enable them for this application if users should see those providers on Universal Login.
+Network listeners can start without Auth0. Search, vocabulary, sermon and passage reads, health, and annotation reads are public on every listener. Annotation creation, update, and deletion require a valid Auth0 identity, so those operations return `401` until Auth0 is configured. Do not store sensitive information in annotations on a network-exposed service.
+
+To enable annotation changes, create an Auth0 **Single Page Application** for the browser and an Auth0 **API** whose identifier is the audience. Configure the application callback URL, logout URL, and web origin to match the service origin (for example, `https://search.example.org` for all three). Enable the Google and Microsoft social connections in the Auth0 dashboard and enable them for this application if users should see those providers on Universal Login.
 
 Set these environment variables in the deployment environment; the domain, audience, and client ID are public client settings, and no client secret is used by this application:
 
@@ -84,11 +86,11 @@ export AUTH0_CLIENT_ID=your-auth0-application-client-id
 docker compose up -d --build
 ```
 
-Compose forwards the three values to the container. The bundled `message-search` and `serve-message-search` launch paths share the same listener validation: loopback use can omit Auth0, while a non-loopback bind fails before listening if any setting is missing or empty. For a Linux binary, export the same variables before running `message-search --host 0.0.0.0`.
+Compose forwards the three values to the container. Set all three non-empty values to enable Auth0; if any are absent or incomplete, the service still starts and serves public reads, while annotation mutations return `401`. The bundled `message-search` and `serve-message-search` launch paths use the same behavior. For a Linux binary, export the same variables before running `message-search --host 0.0.0.0`.
 
 `GET /auth/config` returns only the public domain, audience, and client ID needed by the browser. Keep the configured callback, logout, and origin URLs aligned with the exact scheme and hostname users visit, including any reverse-proxy HTTPS origin.
 
-Existing annotations stay unassigned and hidden when Auth0 is enabled. Review who should own those records, then assign all still-unowned annotations to that Auth0 subject explicitly:
+Existing annotations stay unassigned and publicly readable. Authenticated users cannot update or delete an unassigned record until an operator assigns it to the intended Auth0 subject. This migration affects mutation ownership only; it does not make annotation reads private:
 
 ```sh
 migrate-annotations /var/lib/message-search/message-search.sqlite 'auth0|provider-user-id'

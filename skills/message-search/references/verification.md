@@ -102,4 +102,4 @@ To simulate the lost response, have the fixture persist the POST body with its a
 
 ## T11 live verification
 
-Install the download outside the repository and start the local service with an indexed corpus. Choose a question supported by a known passage and a second question the corpus cannot answer. For the first, check that each citation opens by ID and the quote matches the returned passage. For the second, verify that the answer describes the evidence gap. Exercise annotation commands against a disposable local test corpus.
+Install the download outside the repository and start the local service with an indexed corpus. Choose a question supported by a known passage and a second question the corpus cannot answer. For the first, check that each citation opens by ID and the quote matches the returned passage. For the second, verify that the answer describes the evidence gap. Exercise annotation reads against a disposable local test corpus. Annotation writes require Auth0 configuration and a valid owner token; use an Auth0-enabled disposable service for mutation checks.

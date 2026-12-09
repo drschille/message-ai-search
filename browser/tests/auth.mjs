@@ -32,6 +32,7 @@ try {
     };
   `);
   await until("document.querySelector('#auth-status').textContent === 'Sign in to save annotations.'", signedOut);
+  assert.equal(await value("document.querySelector('#saved-annotations .hint').textContent", signedOut), "Annotations are visible to anyone who can access this service.");
   assert.deepEqual(await value("apiRequests", signedOut), []);
   await submit("faith", signedOut);
   await until("apiRequests.some(request => request.path.startsWith('/api/v1/search'))", signedOut);

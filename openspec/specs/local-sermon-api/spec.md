@@ -210,3 +210,18 @@ The API SHALL reject creation and anchor changes on a superseded passage with 42
 - **WHEN** a passage is superseded and its existing note is reopened or edited without supplying an anchor
 - **THEN** the note remains available with its original passage ID and anchor
 - **AND** an attempt to supply a new anchor or create another annotation against that superseded passage returns 422
+
+### Requirement: Keep data reads public and protect annotation mutations
+Health, search, vocabulary, sermon and passage reads, and annotation reads SHALL be available without authentication. Network listeners SHALL start when Auth0 settings are absent or incomplete. Annotation creation, update, and deletion SHALL require a valid Auth0 bearer token; missing or invalid identities SHALL return 401 with code `unauthorized`. Updates and deletions SHALL be limited to the owner, with cross-owner requests returning 404. Annotation reads SHALL include records across owners. Future AI invocation requests SHALL require authentication; model invocation and an AI endpoint are outside this plan.
+
+#### Scenario: Read data without signing in
+- **WHEN** a client requests search, vocabulary, sermon, passage, health, or annotation data without a bearer token
+- **THEN** the service handles the request according to the existing API contract
+
+#### Scenario: Start without Auth0
+- **WHEN** a service starts on a network listener without complete Auth0 settings
+- **THEN** it serves public reads and returns 401 for annotation mutations
+
+#### Scenario: Mutate annotations
+- **WHEN** a client sends a valid Auth0 bearer token with an annotation mutation
+- **THEN** the service records the token subject as owner and limits updates and deletions to that subject

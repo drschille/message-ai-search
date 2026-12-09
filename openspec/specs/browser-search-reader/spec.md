@@ -115,3 +115,14 @@ When a saved annotation targets a historical passage, the reader SHALL identify 
 #### Scenario: No current passage exists
 - **WHEN** a historical passage has no current version
 - **THEN** the original annotation remains readable and the reader explains why there is no comparison
+
+### Requirement: Browse publicly and authenticate annotation mutations
+The reader SHALL allow signed-out search, sermon and passage reading, and annotation viewing. It SHALL send an Auth0 bearer token with annotation creation, update, and deletion requests when configured, and SHALL request sign-in only when the user invokes a protected mutation. Without Auth0 configuration, public browsing SHALL remain available and mutations SHALL report that sign-in is unavailable.
+
+#### Scenario: Browse while signed out
+- **WHEN** a user searches, opens a passage, or views saved annotations without a signed-in session
+- **THEN** the browser displays the public data without sending an authorization header
+
+#### Scenario: Change an annotation while signed out
+- **WHEN** a signed-out user invokes an annotation mutation while Auth0 is configured
+- **THEN** the browser offers sign-in and does not send the mutation

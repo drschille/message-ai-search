@@ -35,7 +35,7 @@ BROWSER_BINARY="/path/to/chromium" node browser/tests/smoke.mjs
 
 Use the full browser executable path. The test starts the fixture server on a free loopback port and uses a temporary browser profile.
 
-The Auth0 browser check stubs the Auth0 client and verifies that signed-out users send no sermon or annotation requests, signed-in requests carry bearer tokens, and logout returns to the service origin:
+The Auth0 browser check stubs the Auth0 client and verifies that signed-out users can search, read passages, and view annotations without bearer tokens; signed-in annotation create, edit, and delete requests carry bearer tokens; and logout returns to the service origin:
 
 ```sh
 BROWSER_BINARY="/path/to/chromium" node browser/tests/auth.mjs

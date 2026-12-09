@@ -2,6 +2,8 @@
 
 The service binds to `127.0.0.1:8987` by default. The browser and API share an origin. Cross-origin access headers are omitted by default. Annotation POST and PATCH require `Content-Type: application/json`. Annotation POST, PATCH, and DELETE with a mismatched Origin return `403 forbidden_origin`. Local agents can omit Origin.
 
+Search, vocabulary, sermon and passage reads, health, and annotation reads are public, including on network listeners. Annotation lists include records across owners. Annotation POST, PATCH, and DELETE require a valid Auth0 bearer access token and return `401 unauthorized` when Auth0 is absent or the token is missing or invalid. A valid user's updates and deletes are limited to annotations they own; another user's record returns `404 not_found`. Network listeners start without Auth0, but annotation mutations remain unavailable until it is configured. Any future AI invocation must require authentication; an AI endpoint and model invocation are outside this plan. Do not use annotations for private information.
+
 | Method and path | Successful response |
 | --- | --- |
 | GET /api/v1/health | 200 with `{"status":"ok"}` |
@@ -37,6 +39,7 @@ Errors use `{"error":{"code":"…","message":"…"}}`.
 | Status | Code | Condition |
 | --- | --- | --- |
 | 400 | `invalid_request` | Malformed input, invalid parameters, or missing or non-JSON content type on annotation POST or PATCH |
+| 401 | `unauthorized` | Annotation mutation without a valid Auth0 bearer access token |
 | 403 | `forbidden_origin` | Annotation write supplied an Origin different from the configured service origin |
 | 404 | `not_found` | Unknown resource |
 | 415 | `unsupported_media_type` | QUERY search is missing a supported JSON content type. The response includes `Accept-Query: application/json`. |
@@ -245,6 +248,8 @@ Clicking span `sp2` selects `Keep watch.`. Copying it in JavaScript uses `text.s
 ### Attach a note to a span
 
 `POST /api/v1/annotations`
+
+Send `Authorization: Bearer <Auth0 access token>` with annotation POST, PATCH, and DELETE requests.
 
 Request body
 

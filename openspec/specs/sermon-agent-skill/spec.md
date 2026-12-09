@@ -83,6 +83,8 @@ The downloadable skill SHALL explain opaque citation IDs, ordered spans, and zer
 ### Requirement: Explain local service constraints and failures
 The downloadable skill SHALL document the default loopback origin, health check, and standard API error handling so the agent can identify an unavailable service and interpret request failures.
 
+It SHALL explain that data reads, including annotation reads, are public; annotation mutations require a valid Auth0 bearer token and are limited by owner; and annotation contents are not private.
+
 #### Scenario: Service is unavailable
 - **WHEN** the health check reports an unavailable service
 - **THEN** the agent reports that local service readiness is required and does not claim that a search or annotation succeeded
