@@ -38,6 +38,9 @@ button:enabled:hover { border-color: var(--green); }
 }
 .masthead a { color: var(--paper); font-weight: 650; text-decoration: none; white-space: nowrap; }
 .masthead .skill-download { font-size: .875rem; text-decoration: underline; text-underline-offset: .2em; }
+.auth-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.auth-controls [role="status"] { color: var(--paper); font-size: .875rem; }
+.auth-controls button { padding: .4rem .75rem; }
 .fixture-demo .skill-download { display: none; }
 .workspace {
   width: min(100% - 2.5rem, 78rem);

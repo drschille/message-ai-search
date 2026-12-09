@@ -74,12 +74,14 @@ try {
   await start();
   await open(origin, `
     window.annotationRequests = [];
+    window.authBootstrapComplete = false;
     const actualFetch = window.fetch.bind(window);
     window.fetch = async (path, options = {}) => {
       if (path.startsWith("/api/v1/annotations")) {
         annotationRequests.push(options.method ?? "GET");
       }
       const response = await actualFetch(path, options);
+      if (path === "/auth/config") window.authBootstrapComplete = true;
       if (path === "/api/v1/annotations" && options.method === "POST" && window.loseSave) {
         window.loseSave = false;
         throw new TypeError("Simulated lost response");
@@ -87,6 +89,7 @@ try {
       return response;
     };
   `);
+  await until("window.authBootstrapComplete");
   await submit("watch");
   await until("document.querySelector('#results a')?.textContent === 'Keeping Watch'");
   await value("document.querySelector('#results a').click(); true");
@@ -212,7 +215,16 @@ with sqlite3.connect(sys.argv[1]) as db:
   const port = new URL(origin).port;
   await stop();
   await start(port);
-  const freshSession = await open(origin);
+  const freshSession = await open(origin, `
+    window.authBootstrapComplete = false;
+    const actualFetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const response = await actualFetch(...args);
+      if (args[0] === "/auth/config") window.authBootstrapComplete = true;
+      return response;
+    };
+  `);
+  await until("window.authBootstrapComplete", freshSession);
   await value("document.querySelector('#saved-annotations').open = true; true", freshSession);
   await until("document.querySelectorAll('.saved-annotations-list a').length === 2", freshSession);
   await value("[...document.querySelectorAll('.saved-annotations-list a')].find(link => link.textContent === 'Edited historical note').click(); true", freshSession);

@@ -12,9 +12,10 @@ chrono = { version = "0.4.45", default-features = false, features = ["now", "std
 uuid = { version = "1.29.3", features = ["v4"] }
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+jsonwebtoken = "9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 
 [dev-dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
 tempfile = "3.27"
 
 [build-dependencies]

@@ -88,6 +88,115 @@ fn persists_annotations_and_lists_in_both_orders() {
 }
 
 #[test]
+fn legacy_migration_assigns_only_unowned_annotations_and_preserves_records() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("annotations.sqlite");
+    let mut store = ReadStore::open(&path).unwrap();
+    let passage = write_passage(&mut store, "source", "Source", 1, "Attend.");
+    let legacy = store
+        .create_annotation(note_on(&passage, "Keep this note"))
+        .unwrap();
+    assert_eq!(
+        store.assign_unowned_annotations("auth0|user-123").unwrap(),
+        1
+    );
+    assert_eq!(
+        store.assign_unowned_annotations("auth0|user-123").unwrap(),
+        0
+    );
+
+    let assigned: String = rusqlite::Connection::open(&path)
+        .unwrap()
+        .query_row(
+            "SELECT owner_subject FROM annotations WHERE id = ?1",
+            [&legacy.annotation_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(assigned, "auth0|user-123");
+    assert_eq!(
+        store
+            .list_annotations(None, AnnotationSort::Created)
+            .unwrap(),
+        vec![legacy]
+    );
+    assert!(store.assign_unowned_annotations("  ").is_err());
+}
+
+#[test]
+fn annotations_are_isolated_by_owner_and_legacy_rows_stay_hidden() {
+    use message_search::{AnnotationPatch, StoreError};
+
+    let mut store = ReadStore::open(":memory:").unwrap();
+    let passage = write_passage(&mut store, "source", "Source", 1, "Attend.");
+    let alice = store
+        .create_annotation_for_owner(note_on(&passage, "Alice"), Some("auth0|alice"))
+        .unwrap();
+    let bob = store
+        .create_annotation_for_owner(note_on(&passage, "Bob"), Some("auth0|bob"))
+        .unwrap();
+    let legacy = store
+        .create_annotation(note_on(&passage, "Legacy"))
+        .unwrap();
+
+    assert_eq!(
+        store
+            .list_annotations_for_owner(None, AnnotationSort::Created, Some("auth0|alice"))
+            .unwrap(),
+        vec![alice.clone()]
+    );
+    assert_eq!(
+        store
+            .list_annotations_for_owner(None, AnnotationSort::Created, Some("auth0|bob"))
+            .unwrap(),
+        vec![bob.clone()]
+    );
+    assert!(matches!(
+        store.update_annotation_for_owner(
+            &bob.annotation_id,
+            AnnotationPatch::default(),
+            Some("auth0|alice")
+        ),
+        Err(StoreError::NotFound(_))
+    ));
+    assert!(matches!(
+        store.delete_annotation_for_owner(&bob.annotation_id, Some("auth0|alice")),
+        Err(StoreError::NotFound(_))
+    ));
+    assert!(matches!(
+        store.update_annotation_for_owner(
+            &legacy.annotation_id,
+            AnnotationPatch::default(),
+            Some("auth0|alice")
+        ),
+        Err(StoreError::NotFound(_))
+    ));
+    store
+        .update_annotation_for_owner(
+            &alice.annotation_id,
+            AnnotationPatch::default(),
+            Some("auth0|alice"),
+        )
+        .unwrap();
+    store
+        .delete_annotation_for_owner(&alice.annotation_id, Some("auth0|alice"))
+        .unwrap();
+    assert!(
+        store
+            .list_annotations_for_owner(None, AnnotationSort::Created, Some("auth0|alice"))
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        store
+            .list_annotations(None, AnnotationSort::Created)
+            .unwrap()
+            .len(),
+        2
+    );
+}
+
+#[test]
 fn validates_utf16_offsets_and_rejects_foreign_spans_without_persisting() {
     let mut store = ReadStore::open(":memory:").unwrap();
     let passage = write_passage(&mut store, "source", "Source", 1, "🔔 Attend.");

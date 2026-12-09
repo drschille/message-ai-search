@@ -11,6 +11,15 @@ const readerHeading = document.querySelector("#reader-heading");
 const readerDate = document.querySelector("#reader-date");
 const readerStatus = document.querySelector("#reader-status");
 const passageList = document.querySelector("#passages");
+const authControls = document.querySelector(".auth-controls");
+const authStatus = document.querySelector("#auth-status");
+const signIn = document.querySelector("#sign-in");
+const signOut = document.querySelector("#sign-out");
+let authConfig = null;
+let authClient = null;
+let authReady = false;
+let authenticated = false;
+let authFailed = false;
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -22,6 +31,8 @@ class ApiError extends Error {
 async function readApi(path, method = "GET", body) {
   const headers = { Accept: "application/json" };
   const options = { method, headers };
+  if (!await requireAuthentication()) throw new ApiError(401, "Sign in to access sermon and annotation data.");
+  if (authClient) headers.Authorization = `Bearer ${await authClient.getTokenSilently()}`;
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
@@ -33,6 +44,72 @@ async function readApi(path, method = "GET", body) {
   }
   return response.status === 204 ? null : response.json();
 }
+
+function updateAuthControls() {
+  if (!authConfig) return;
+  authControls.hidden = false;
+  signIn.hidden = authenticated;
+  signOut.hidden = !authenticated;
+  authStatus.textContent = authenticated ? "Signed in" : "Sign in to search and read sermons.";
+}
+
+async function loadAuthSdk() {
+  if (window.createAuth0Client) return;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.auth0.com/js/auth0-spa-js/2.30/auth0-spa-js.production.js";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Auth0 browser library could not be loaded."));
+    document.head.append(script);
+  });
+}
+
+async function requireAuthentication() {
+  if (!authReady || authFailed) return false;
+  if (!authConfig || authenticated) return true;
+  authStatus.textContent = "Sign in to access sermon and annotation data.";
+  signIn.hidden = false;
+  return false;
+}
+
+async function initializeAuthentication() {
+  try {
+    const response = await fetch("/auth/config", { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("Authentication settings could not be loaded.");
+    authConfig = await response.json();
+    if (authConfig) {
+      await loadAuthSdk();
+      authClient = await window.createAuth0Client({
+        domain: authConfig.domain,
+        clientId: authConfig.clientId,
+        authorizationParams: { audience: authConfig.audience, redirect_uri: location.origin },
+      });
+      if (location.search.includes("code=") && location.search.includes("state=")) {
+        const result = await authClient.handleRedirectCallback();
+        history.replaceState(null, "", result.appState?.targetUrl ?? "/");
+      }
+      authenticated = await authClient.isAuthenticated();
+    }
+  } catch (error) {
+    authFailed = true;
+    authStatus.textContent = error.message || "Authentication setup failed.";
+    authControls.hidden = false;
+  } finally {
+    authReady = true;
+    updateAuthControls();
+    if (!authFailed && (!authConfig || authenticated)) openLocation();
+  }
+}
+
+signIn.addEventListener("click", () => {
+  if (authClient) void authClient.loginWithRedirect({
+    appState: { targetUrl: location.href },
+  });
+});
+
+signOut.addEventListener("click", () => {
+  if (authClient) void authClient.logout({ logoutParams: { returnTo: location.origin } });
+});
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -635,4 +712,4 @@ function openLocation() {
 }
 
 window.addEventListener("popstate", openLocation);
-openLocation();
+void initializeAuthentication();

@@ -3,7 +3,7 @@
 use axum::{
     Json, Router,
     extract::{
-        FromRequest, Path, Query, Request, State,
+        Extension, FromRequest, Path, Query, Request, State,
         rejection::{PathRejection, QueryRejection},
     },
     http::{
@@ -19,7 +19,7 @@ use crate::{
     Annotation, AnnotationAnchor, AnnotationKind, AnnotationPatch, AnnotationSort, NewAnnotation,
 };
 
-use super::{ApiError, ServiceState};
+use super::{ApiError, AuthSubject, ServiceState};
 
 pub fn routes() -> Router<ServiceState> {
     Router::new()
@@ -156,6 +156,7 @@ enum Sort {
 
 async fn create(
     State(state): State<ServiceState>,
+    subject: Option<Extension<AuthSubject>>,
     request: Request,
 ) -> Result<(StatusCode, Json<AnnotationResponse>), ApiError> {
     let request: CreateRequest = write_json(&state, request).await?;
@@ -170,13 +171,19 @@ async fn create(
         color: request.color,
     };
     let annotation = state
-        .with_store(move |store| store.create_annotation(input))
+        .with_store(move |store| {
+            store.create_annotation_for_owner(
+                input,
+                subject.as_ref().map(|Extension(user)| user.0.as_str()),
+            )
+        })
         .await?;
     Ok((StatusCode::CREATED, Json(annotation.into())))
 }
 
 async fn list(
     State(state): State<ServiceState>,
+    subject: Option<Extension<AuthSubject>>,
     query: Result<Query<ListQuery>, QueryRejection>,
 ) -> Result<Json<Vec<AnnotationResponse>>, ApiError> {
     let Query(query) =
@@ -186,7 +193,13 @@ async fn list(
         Sort::Sermon => AnnotationSort::Sermon,
     };
     let annotations = state
-        .with_store(move |store| store.list_annotations(query.passage_id.as_deref(), sort))
+        .with_store(move |store| {
+            store.list_annotations_for_owner(
+                query.passage_id.as_deref(),
+                sort,
+                subject.as_ref().map(|Extension(user)| user.0.as_str()),
+            )
+        })
         .await?;
     Ok(Json(annotations.into_iter().map(Into::into).collect()))
 }
@@ -213,6 +226,7 @@ where
 
 async fn update(
     State(state): State<ServiceState>,
+    subject: Option<Extension<AuthSubject>>,
     id: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<Json<AnnotationResponse>, ApiError> {
@@ -224,20 +238,32 @@ async fn update(
         color: request.color,
     };
     let annotation = state
-        .with_store(move |store| store.update_annotation(&id, patch))
+        .with_store(move |store| {
+            store.update_annotation_for_owner(
+                &id,
+                patch,
+                subject.as_ref().map(|Extension(user)| user.0.as_str()),
+            )
+        })
         .await?;
     Ok(Json(annotation.into()))
 }
 
 async fn remove(
     State(state): State<ServiceState>,
+    subject: Option<Extension<AuthSubject>>,
     id: Result<Path<String>, PathRejection>,
     headers: HeaderMap,
 ) -> Result<StatusCode, ApiError> {
     check_origin(&state, &headers)?;
     let id = annotation_id(id)?;
     state
-        .with_store(move |store| store.delete_annotation(&id))
+        .with_store(move |store| {
+            store.delete_annotation_for_owner(
+                &id,
+                subject.as_ref().map(|Extension(user)| user.0.as_str()),
+            )
+        })
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

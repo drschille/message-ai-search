@@ -18,7 +18,7 @@ try {
     const actualFetch = window.fetch.bind(window);
     window.fetch = (path, options) => {
       const url = new URL(path, location.href);
-      urls.push(url.href);
+      if (url.pathname.startsWith('/api/v1/')) urls.push(url.href);
       if (window.blockNext) {
         window.blockNext = false;
         const response = actualFetch(path, options);

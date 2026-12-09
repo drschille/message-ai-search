@@ -81,8 +81,27 @@ pub struct Annotation {
 }
 
 impl ReadStore {
+    /// Assign every unowned legacy annotation to one Auth0 subject.
+    pub fn assign_unowned_annotations(&mut self, subject: &str) -> Result<usize, StoreError> {
+        if subject.trim().is_empty() {
+            return Err(StoreError::InvalidInput("Auth0 subject must not be empty"));
+        }
+        Ok(self.db.execute(
+            "UPDATE annotations SET owner_subject = ?1 WHERE owner_subject IS NULL",
+            [subject],
+        )?)
+    }
+
     /// Create a local note or highlight.
     pub fn create_annotation(&mut self, input: NewAnnotation) -> Result<Annotation, StoreError> {
+        self.create_annotation_for_owner(input, None)
+    }
+
+    pub fn create_annotation_for_owner(
+        &mut self,
+        input: NewAnnotation,
+        owner_subject: Option<&str>,
+    ) -> Result<Annotation, StoreError> {
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -103,8 +122,8 @@ impl ReadStore {
         tx.execute(
             "INSERT INTO annotations (
                 id, passage_id, kind, span_id, start_offset, end_offset, quote, body, color,
-                created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+                created_at, updated_at, owner_subject
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11)",
             params![
                 annotation.annotation_id,
                 annotation.passage_id,
@@ -115,7 +134,8 @@ impl ReadStore {
                 quote,
                 annotation.body,
                 annotation.color,
-                annotation.created_at
+                annotation.created_at,
+                owner_subject
             ],
         )?;
         tx.commit()?;
@@ -131,13 +151,25 @@ impl ReadStore {
         annotation_id: &str,
         patch: AnnotationPatch,
     ) -> Result<Annotation, StoreError> {
+        self.update_annotation_for_owner(annotation_id, patch, None)
+    }
+
+    pub fn update_annotation_for_owner(
+        &mut self,
+        annotation_id: &str,
+        patch: AnnotationPatch,
+        owner_subject: Option<&str>,
+    ) -> Result<Annotation, StoreError> {
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut record = tx
             .query_row(
-                &format!("SELECT {ANNOTATION_COLUMNS} FROM annotations a WHERE a.id = ?1"),
-                [annotation_id],
+                &format!(
+                    "SELECT {ANNOTATION_COLUMNS} FROM annotations a
+                         WHERE a.id = ?1 AND (?2 IS NULL OR a.owner_subject = ?2)"
+                ),
+                params![annotation_id, owner_subject],
                 read_annotation,
             )
             .optional()?
@@ -159,7 +191,7 @@ impl ReadStore {
         tx.execute(
             "UPDATE annotations SET span_id = ?2, start_offset = ?3, end_offset = ?4,
                  quote = ?5, body = ?6, color = ?7, updated_at = ?8
-             WHERE id = ?1",
+             WHERE id = ?1 AND (?9 IS NULL OR owner_subject = ?9)",
             params![
                 annotation_id,
                 span_id,
@@ -168,7 +200,8 @@ impl ReadStore {
                 quote,
                 record.body,
                 record.color,
-                record.updated_at
+                record.updated_at,
+                owner_subject
             ],
         )?;
         tx.commit()?;
@@ -177,9 +210,18 @@ impl ReadStore {
 
     /// Delete a saved record by ID.
     pub fn delete_annotation(&mut self, annotation_id: &str) -> Result<(), StoreError> {
-        let deleted = self
-            .db
-            .execute("DELETE FROM annotations WHERE id = ?1", [annotation_id])?;
+        self.delete_annotation_for_owner(annotation_id, None)
+    }
+
+    pub fn delete_annotation_for_owner(
+        &mut self,
+        annotation_id: &str,
+        owner_subject: Option<&str>,
+    ) -> Result<(), StoreError> {
+        let deleted = self.db.execute(
+            "DELETE FROM annotations WHERE id = ?1 AND (?2 IS NULL OR owner_subject = ?2)",
+            params![annotation_id, owner_subject],
+        )?;
         if deleted == 0 {
             return Err(StoreError::NotFound("annotation not found"));
         }
@@ -192,11 +234,23 @@ impl ReadStore {
         passage_id: Option<&str>,
         sort: AnnotationSort,
     ) -> Result<Vec<Annotation>, StoreError> {
+        self.list_annotations_for_owner(passage_id, sort, None)
+    }
+
+    pub fn list_annotations_for_owner(
+        &self,
+        passage_id: Option<&str>,
+        sort: AnnotationSort,
+        owner_subject: Option<&str>,
+    ) -> Result<Vec<Annotation>, StoreError> {
         match sort {
-            AnnotationSort::Created => list_sorted(&self.db, passage_id, "a.created_at, a.id"),
+            AnnotationSort::Created => {
+                list_sorted(&self.db, passage_id, owner_subject, "a.created_at, a.id")
+            }
             AnnotationSort::Sermon => list_sorted(
                 &self.db,
                 passage_id,
+                owner_subject,
                 "pv.title, pv.passage_number, a.created_at, a.id",
             ),
         }
@@ -210,23 +264,17 @@ const ANNOTATION_COLUMNS: &str =
 fn list_sorted(
     db: &Connection,
     passage_id: Option<&str>,
+    owner_subject: Option<&str>,
     order: &str,
 ) -> Result<Vec<Annotation>, StoreError> {
     let mut query = db.prepare_cached(&format!(
         "SELECT {ANNOTATION_COLUMNS} FROM annotations a
          JOIN passage_versions pv ON pv.id = a.passage_id
-         {}
+         WHERE (?1 IS NULL OR a.owner_subject = ?1)
+           AND (?2 IS NULL OR a.passage_id = ?2)
          ORDER BY {order}",
-        if passage_id.is_some() {
-            "WHERE a.passage_id = ?1"
-        } else {
-            ""
-        }
     ))?;
-    let records = match passage_id {
-        Some(passage_id) => query.query_map([passage_id], read_annotation)?,
-        None => query.query_map([], read_annotation)?,
-    };
+    let records = query.query_map(params![owner_subject, passage_id], read_annotation)?;
     Ok(records.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
