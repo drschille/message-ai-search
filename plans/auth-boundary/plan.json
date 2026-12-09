@@ -52,7 +52,7 @@
       "requires": [
         "AUTH-01"
       ],
-      "complete": false
+      "complete": true
     },
     {
       "id": "ANN-01",

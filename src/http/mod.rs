@@ -19,7 +19,7 @@ use std::{
 use axum::{
     Json, Router,
     extract::State,
-    http::{Request, StatusCode, header::AUTHORIZATION},
+    http::{Method, Request, StatusCode, header::AUTHORIZATION},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::get,
@@ -80,10 +80,12 @@ impl Auth0Config {
                     && !audience.trim().is_empty()
                     && !client_id.trim().is_empty() =>
             {
-                let issuer = format!("https://{}/", domain.trim_end_matches('/'));
+                let domain = domain.trim().trim_end_matches('/').to_owned();
+                let audience = audience.trim().to_owned();
+                let client_id = client_id.trim().to_owned();
+                let issuer = format!("https://{domain}/");
                 let jwks_uri = format!(
-                    "https://{}/.well-known/jwks.json",
-                    domain.trim_end_matches('/')
+                    "https://{domain}/.well-known/jwks.json"
                 );
                 Ok(Some(Self {
                     domain,
@@ -98,10 +100,7 @@ impl Auth0Config {
                     jwks: Arc::new(RwLock::new(None)),
                 }))
             }
-            _ => Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Auth0 requires non-empty AUTH0_DOMAIN, AUTH0_AUDIENCE, and AUTH0_CLIENT_ID settings",
-            )),
+            _ => Ok(None),
         }
     }
 }
@@ -201,7 +200,6 @@ impl LocalService {
         address: SocketAddr,
         auth: Option<Auth0Config>,
     ) -> io::Result<Self> {
-        validate_listener(address, &auth)?;
         let listener = TcpListener::bind(address).await?;
         let origin = format!("http://{}", listener.local_addr()?);
         let database = Arc::new(Database::new(database.into()));
@@ -236,10 +234,7 @@ async fn authenticate(
     mut request: Request<axum::body::Body>,
     next: Next,
 ) -> Response {
-    if request.uri().path() == "/api/v1/health"
-        || !request.uri().path().starts_with("/api/v1/")
-        || state.auth.is_none()
-    {
+    if !requires_auth(request.method(), request.uri().path()) {
         return next.run(request).await;
     }
     let token = request
@@ -261,6 +256,18 @@ async fn authenticate(
     }
 }
 
+fn requires_auth(method: &Method, path: &str) -> bool {
+    match path {
+        "/api/v1/annotations" => *method == Method::POST,
+        "/api/v1/ai" => true,
+        _ if path.starts_with("/api/v1/annotations/") => {
+            *method == Method::PATCH || *method == Method::DELETE
+        }
+        _ if path.starts_with("/api/v1/ai/") => true,
+        _ => false,
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct AuthSubject(pub String);
 
@@ -268,16 +275,6 @@ async fn auth_config(
     axum::extract::State(state): axum::extract::State<ServiceState>,
 ) -> Json<Option<Auth0Config>> {
     Json(state.auth)
-}
-
-fn validate_listener(address: SocketAddr, auth: &Option<Auth0Config>) -> io::Result<()> {
-    if !address.ip().is_loopback() && auth.is_none() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "Auth0 must be configured before listening on a non-loopback address",
-        ));
-    }
-    Ok(())
 }
 
 fn loopback(port: u16) -> SocketAddrV4 {
@@ -294,7 +291,7 @@ mod tests {
     }
 
     #[test]
-    fn auth0_configuration_requires_all_non_empty_public_settings() {
+    fn auth0_configuration_is_disabled_when_settings_are_absent_or_incomplete() {
         assert!(
             Auth0Config::from_values(None, None, None)
                 .unwrap()
@@ -309,38 +306,42 @@ mod tests {
             .unwrap()
             .is_some()
         );
-        assert!(
-            Auth0Config::from_values(
-                Some("example.auth0.com".into()),
-                None,
-                Some("client-id".into()),
-            )
-            .is_err()
-        );
-        assert!(
-            Auth0Config::from_values(
-                Some(" ".into()),
-                Some("audience".into()),
-                Some("client-id".into()),
-            )
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn auth0_is_optional_for_loopback_and_required_for_network_listeners() {
-        let loopback: SocketAddr = "127.0.0.1:8987".parse().unwrap();
-        let network: SocketAddr = "0.0.0.0:8987".parse().unwrap();
-        let no_auth = None;
-        assert!(validate_listener(loopback, &no_auth).is_ok());
-        assert!(validate_listener(network, &no_auth).is_err());
-        let auth = Auth0Config::from_values(
+        assert!(Auth0Config::from_values(
             Some("example.auth0.com".into()),
+            None,
+            Some("client-id".into()),
+        )
+        .unwrap()
+        .is_none());
+        assert!(Auth0Config::from_values(
+            Some(" ".into()),
             Some("audience".into()),
             Some("client-id".into()),
         )
-        .unwrap();
-        assert!(validate_listener(network, &auth).is_ok());
+        .unwrap()
+        .is_none());
+    }
+
+    #[test]
+    fn only_annotation_writes_and_ai_routes_are_protected() {
+        assert!(!requires_auth(&Method::GET, "/api/v1/search"));
+        assert!(!requires_auth(&Method::GET, "/api/v1/annotations"));
+        assert!(requires_auth(&Method::POST, "/api/v1/annotations"));
+        assert!(requires_auth(&Method::PATCH, "/api/v1/annotations/id"));
+        assert!(requires_auth(&Method::DELETE, "/api/v1/annotations/id"));
+        assert!(requires_auth(&Method::POST, "/api/v1/ai/answer"));
+        assert!(!requires_auth(&Method::GET, "/api/v1/health"));
+    }
+
+    #[tokio::test]
+    async fn network_listener_starts_without_auth0() {
+        let directory = tempfile::tempdir().unwrap();
+        let address: SocketAddr = "0.0.0.0:0".parse().unwrap();
+        assert!(
+            LocalService::bind_on_with_auth(directory.path().join("search.sqlite"), address, None)
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]
@@ -408,7 +409,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn protects_data_routes_but_keeps_health_and_auth_bootstrap_public() {
+    async fn keeps_data_reads_public_and_protects_annotation_mutations() {
         let auth = Auth0Config::from_values(
             Some("tenant.example".into()),
             Some("https://sermons.example/api".into()),
@@ -455,7 +456,7 @@ mod tests {
             })
             .unwrap();
         drop(store);
-        let address: SocketAddr = "0.0.0.0:0".parse().unwrap();
+        let address: SocketAddr = "127.0.0.1:0".parse().unwrap();
         let service = LocalService::bind_on_with_auth(&database, address, Some(auth.clone()))
             .await
             .unwrap();
@@ -464,16 +465,12 @@ mod tests {
         let server = tokio::spawn(service.serve(annotations::routes().merge(browser::routes())));
         let client = reqwest::Client::new();
 
-        let missing = client
+        let public_search = client
             .get(format!("{origin}/api/v1/search?q=faith"))
             .send()
             .await
             .unwrap();
-        assert_eq!(missing.status(), StatusCode::UNAUTHORIZED);
-        assert_eq!(
-            missing.json::<serde_json::Value>().await.unwrap()["error"]["code"],
-            "unauthorized"
-        );
+        assert_eq!(public_search.status(), StatusCode::OK);
         let health = client
             .get(format!("{origin}/api/v1/health"))
             .send()
@@ -546,7 +543,7 @@ mod tests {
                 .send()
                 .await
                 .unwrap();
-            assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+            assert_eq!(response.status(), StatusCode::OK);
         }
 
         let alice = issue("auth0|alice", &auth.issuer, &auth.audience, now + 60);
@@ -561,10 +558,7 @@ mod tests {
             .json::<serde_json::Value>()
             .await
             .unwrap();
-        assert!(
-            old_notes.as_array().unwrap().is_empty(),
-            "unassigned annotations must stay hidden"
-        );
+        assert_eq!(old_notes.as_array().unwrap().len(), 1);
         let created = client
             .post(&url)
             .bearer_auth(&alice)
@@ -597,8 +591,8 @@ mod tests {
             .json::<serde_json::Value>()
             .await
             .unwrap();
-        assert_eq!(alice_list.as_array().unwrap().len(), 1);
-        assert!(bob_list.as_array().unwrap().is_empty());
+        assert_eq!(alice_list, bob_list);
+        assert_eq!(alice_list.as_array().unwrap().len(), 2);
         let other_update = client
             .patch(format!("{url}/{annotation_id}"))
             .bearer_auth(&bob)
@@ -627,7 +621,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            1
+            2
         );
         let store = ReadStore::open(&database).unwrap();
         assert_eq!(
