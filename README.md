@@ -1,5 +1,7 @@
 # Message Search
 
+See the [architecture guide](docs/architecture.md) for a project tree, service architecture, and diagrams of the startup, browser, and planned Auth0 flows.
+
 ## Download an English MessageHub sample
 
 Run the standard-library Python 3 fetcher from the repository root.
