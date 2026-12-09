@@ -73,7 +73,7 @@ Compose builds the executable with the sermon archive embedded, binds the API to
 
 ### Enable Auth0 for network access
 
-The service permits unauthenticated access only on loopback addresses. Before exposing it through Docker or a Linux network listener, create an Auth0 **Regular Web Application** for the browser and an Auth0 **API** whose identifier is the audience. Configure the application callback URL, logout URL, and web origin to match the service origin (for example, `https://search.example.org/` for all three). Enable the Google and Microsoft social connections in the Auth0 dashboard and enable them for this application if users should see those providers on Universal Login.
+The service permits unauthenticated access only on loopback addresses. Before exposing it through Docker or a Linux network listener, create an Auth0 **Single Page Application** for the browser and an Auth0 **API** whose identifier is the audience. Configure the application callback URL, logout URL, and web origin to match the service origin (for example, `https://search.example.org` for all three). Enable the Google and Microsoft social connections in the Auth0 dashboard and enable them for this application if users should see those providers on Universal Login.
 
 Set these environment variables in the deployment environment; the domain, audience, and client ID are public client settings, and no client secret is used by this application:
 
