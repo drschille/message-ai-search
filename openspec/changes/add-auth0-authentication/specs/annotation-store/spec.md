@@ -3,26 +3,26 @@
 ## ADDED Requirements
 
 ### Requirement: Isolate annotations by authenticated owner
-When Auth0 is enabled, each new annotation SHALL be stored with the authenticated user's stable Auth0 subject, and list, update, and delete operations SHALL be limited to that owner.
+Annotation reads SHALL return records across owners and remain public. Annotation creation SHALL require and store the authenticated user's stable Auth0 subject. Update and delete SHALL require authentication and remain limited to the owning subject.
 
-#### Scenario: List annotations for one user
-- **WHEN** an authenticated user lists annotations
-- **THEN** the service returns only annotations owned by that user's Auth0 subject
+#### Scenario: List annotations publicly
+- **WHEN** an unauthenticated caller lists annotations
+- **THEN** the service returns matching annotations across all owners
 
-#### Scenario: Access another user's annotation
-- **WHEN** a user attempts to read, update, or delete an annotation owned by another user
+#### Scenario: Mutate another user's annotation
+- **WHEN** a user attempts to update or delete an annotation owned by another user
 - **THEN** the service reports it as not found and makes no change
 
 #### Scenario: Save a new annotation
 - **WHEN** an authenticated user creates an annotation
-- **THEN** the stored record is associated with that user's Auth0 subject and is not visible to another user
+- **THEN** the stored record is associated with that user's Auth0 subject and update or delete is limited to that subject
 
 ### Requirement: Preserve and explicitly migrate unassigned annotations
-Existing annotations without an owner SHALL remain unassigned and SHALL NOT be visible to authenticated users until an operator explicitly assigns them to an Auth0 subject. Local loopback mode SHALL continue to access these records.
+Existing annotations without an owner SHALL remain unassigned and publicly readable until an operator explicitly assigns them to an Auth0 subject. They SHALL NOT be mutable by authenticated users before assignment. Local loopback mode SHALL continue to mutate these records without Auth0.
 
 #### Scenario: Enable Auth0 with existing annotations
 - **WHEN** Auth0 is enabled for a database containing unassigned annotations
-- **THEN** those records remain stored but are excluded from authenticated users' lists and inaccessible by ID
+- **THEN** those records remain stored and publicly readable but are not mutable by authenticated users
 
 #### Scenario: Assign legacy annotations to an account
 - **WHEN** an operator runs the documented migration for a selected Auth0 subject

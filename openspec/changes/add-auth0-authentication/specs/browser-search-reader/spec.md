@@ -3,15 +3,15 @@
 ## ADDED Requirements
 
 ### Requirement: Authenticate browser API requests
-When Auth0 is enabled, the browser SHALL require a signed-in session before accessing sermon or annotation data and SHALL send an Auth0 access token with each API request. When Auth0 is disabled for loopback use, the existing browser flow SHALL remain available without sign-in.
+The browser SHALL allow signed-out search, sermon and passage reading, and annotation viewing. It SHALL request sign-in for annotation mutations when Auth0 is configured and send an Auth0 access token with each mutation. With Auth0 absent, public browsing remains available and protected mutations are unavailable.
 
-#### Scenario: Open the browser while signed out
-- **WHEN** a user opens the browser while Auth0 is enabled and has no active session
-- **THEN** the browser presents sign-in and does not issue sermon or annotation data requests
+#### Scenario: Browse while signed out
+- **WHEN** a user opens the browser without an authenticated session
+- **THEN** search, sermon and passage reading, and annotation viewing are available without a sign-in prompt
 
-#### Scenario: Search while signed in
-- **WHEN** an authenticated user searches or opens a passage
-- **THEN** each API request includes that user's Auth0 access token and the browser displays the response
+#### Scenario: Mutate annotations while signed in
+- **WHEN** an authenticated user creates, updates, or deletes an annotation
+- **THEN** the API request includes that user's Auth0 access token and the browser displays the response
 
 #### Scenario: Use local browser without Auth0
 - **WHEN** a user opens a loopback service with Auth0 disabled

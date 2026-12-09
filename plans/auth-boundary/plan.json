@@ -41,7 +41,7 @@
       "scope": "M",
       "title": "Rewrite the Auth0 access contract",
       "requires": [],
-      "complete": false
+      "complete": true
     },
     {
       "id": "API-01",

@@ -2,24 +2,24 @@
 
 ## Purpose
 
-Provides managed sign-in for the sermon search browser and secures network-exposed API deployments while preserving simple unauthenticated loopback use.
+Provides managed sign-in for protected sermon search operations while allowing public data reads and network startup without Auth0.
 
 ## ADDED Requirements
 
-### Requirement: Configure Auth0 for network-exposed service use
-The service SHALL allow Auth0 to be disabled for loopback-only use, and SHALL require valid Auth0 settings before listening on a non-loopback address.
+### Requirement: Configure Auth0 for protected operations
+The service SHALL allow Auth0 to be absent or incompletely configured at startup, including on non-loopback listeners. Protected operations SHALL reject requests when no valid Auth0 identity is available.
 
 #### Scenario: Run locally without Auth0
 - **WHEN** the service binds only to loopback and no Auth0 settings are configured
 - **THEN** it starts with the existing unauthenticated local behavior
 
-#### Scenario: Refuse an unprotected network listener
-- **WHEN** the service is configured to bind to a non-loopback address without complete Auth0 settings
-- **THEN** it exits with a configuration error before serving requests
+#### Scenario: Start a network listener without Auth0
+- **WHEN** the service binds to a non-loopback address without complete Auth0 settings
+- **THEN** it starts and serves public data reads while protected operations remain unavailable
 
-#### Scenario: Start an authenticated network listener
-- **WHEN** a non-loopback service has valid Auth0 issuer, audience, and browser client settings
-- **THEN** it starts with Auth0 authentication enabled
+#### Scenario: Enable authenticated operations
+- **WHEN** a service has valid Auth0 issuer, audience, and browser client settings
+- **THEN** protected operations validate bearer access tokens for that issuer and audience
 
 ### Requirement: Sign in through Auth0
 When Auth0 is enabled, the browser SHALL let a user sign in and out through Auth0 Universal Login and SHALL offer social providers enabled for the Auth0 application.

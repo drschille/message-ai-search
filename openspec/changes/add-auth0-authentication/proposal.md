@@ -2,13 +2,13 @@
 
 ## Why
 
-The sermon API can be exposed on a server, but currently anyone who can reach it can read the corpus and modify shared annotations. Auth0 sign-in will provide a managed login for browser users and allow authenticated API access while keeping loopback-only installs simple to run.
+The sermon API exposes public search and reading data. Auth0 sign-in provides a managed login for browser users and protects annotation mutations and future AI invocation while keeping public read APIs simple to run.
 
 ## What Changes
 
-- Add optional Auth0 authentication for loopback deployments and require it for network-exposed deployments.
-- Add browser sign-in through Auth0 Universal Login and bearer-token authentication for API requests; allow Google and Microsoft social connections when enabled in Auth0.
-- Scope annotations to the signed-in Auth0 user so users cannot view or change one another's notes and highlights.
+- Allow network-exposed deployments with or without Auth0. Keep ordinary data reads public and require Auth0 bearer-token authentication for protected operations.
+- Add browser sign-in through Auth0 Universal Login for annotation mutations; allow Google and Microsoft social connections when enabled in Auth0.
+- Require sign-in for annotation mutations and limit updates and deletions to the owning Auth0 user; annotation reads remain public across owners.
 - Preserve existing unowned annotations without exposing them to signed-in users, and provide an explicit way to migrate them to an account.
 - Document Auth0 configuration and deployment requirements for Docker, Linux, and local use.
 
@@ -18,10 +18,10 @@ The sermon API can be exposed on a server, but currently anyone who can reach it
 - `auth0-authentication`: Auth0 configuration, browser login, token validation, and deployment security behavior.
 
 ### Modified Capabilities
-- `local-sermon-api`: Require authenticated access to data and annotation routes when Auth0 is configured.
-- `browser-search-reader`: Provide sign-in and send authenticated API requests.
+- `local-sermon-api`: Keep search and reading routes public; require authentication for annotation mutations and future AI invocation.
+- `browser-search-reader`: Keep browsing available while signed out and send authenticated requests for protected operations.
 - `annotation-store`: Associate user-created annotations with an owner and isolate them by account, while retaining unassigned legacy records for explicit migration.
 
 ## Impact
 
-The Rust HTTP service, both server launch paths, SQLite annotation schema and queries, browser reader, deployment configuration, and documentation are affected. The change adds Auth0/OIDC client and JWT verification dependencies and requires Auth0 tenant settings for network-exposed deployments. Search corpus and API response shapes remain unchanged except for authorization errors and user-scoped annotation visibility.
+The Rust HTTP service, both server launch paths, SQLite annotation schema and queries, browser reader, deployment configuration, and documentation are affected. Auth0 tenant settings enable authenticated operations but are not required to start a network listener. Search corpus and API response shapes remain unchanged except for authorization errors and user-scoped annotation mutations. Annotation reads are public across owners. AI endpoint and model invocation are outside this plan.
