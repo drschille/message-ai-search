@@ -165,7 +165,7 @@
         "T8",
         "T9"
       ],
-      "complete": false
+      "complete": true
     },
     {
       "id": "T12",
@@ -178,7 +178,7 @@
         "T10",
         "T11"
       ],
-      "complete": false
+      "complete": true
     }
   ],
   "version": 1

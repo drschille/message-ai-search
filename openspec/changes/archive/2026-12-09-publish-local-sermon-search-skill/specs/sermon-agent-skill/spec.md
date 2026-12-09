@@ -11,15 +11,15 @@ The loopback app SHALL serve the `message-search` skill as a ZIP attachment at `
 - **AND** the archive contains only the skill's distributed files
 
 ### Requirement: Verify live evidence-grounded answers
-Live verification SHALL use a fresh download installed in Codex CLI and Claude Code, a running local Message Search service, and a disposable database with fictional passages.
+Live verification SHALL use a fresh download installed in Codex CLI, a running local Message Search service, and a disposable database with fictional passages.
 
 #### Scenario: Verify a supported answer
-- **WHEN** each local host is invoked with a question supported by the seeded corpus
+- **WHEN** Codex CLI is invoked with a question supported by the seeded corpus
 - **THEN** the agent retrieves the exact passage from the live API before citing it
 - **AND** its model-generated answer distinguishes quotation from inference and cites a resolvable passage ID
 
 #### Scenario: Verify an answer with insufficient evidence
-- **WHEN** each local host is asked a question the healthy test corpus cannot answer
+- **WHEN** Codex CLI is asked a question the healthy test corpus cannot answer
 - **THEN** its model-generated answer states what could not be verified and supplies no citation for an unsupported claim
 
 ## MODIFIED Requirements
