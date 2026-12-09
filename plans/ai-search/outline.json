@@ -3,7 +3,7 @@
     "name": "Message Search",
     "title": "Private AI-powered bilingual sermon search",
     "workspace": "plans/ai-search",
-    "description": "A private Linux VPS deployment with Auth0 sign-in, grounded bilingual sermon Q&A, citations, per-user private annotations, and an installation-wide usage cap. Questions and selected excerpts are sent to the hosted model endpoint, while only aggregate usage is retained."
+    "description": "A private Linux VPS deployment with Auth0 sign-in, grounded bilingual sermon Q&A, citations, per-user private annotations, and an installation-wide usage cap. The VPS application retains aggregate usage only; the hosted model provider may process, retain, and use requests and answers under its normal policy, including training."
   },
   "areas": [
     {
@@ -44,9 +44,9 @@
       "scope": "M",
       "title": "Document the private VPS and AI data boundary",
       "description": "Record the selected personal deployment and privacy behavior for the AI MVP, replacing the unresolved local-versus-VPS choice.",
-      "criteria": "- Compare local-only, all-in-one private VPS, and split deployment alternatives, and document the selected private Linux VPS topology.\n- Specify that the browser, Rust API, corpus, SQLite database, and annotation data live on the VPS persistent volume; the agent CLI runs beside the API and calls a hosted model endpoint.\n- Specify that AI requests send the user's question and selected sermon excerpts to the model, while prompts and answers are not retained and only aggregate usage is stored.\n- Record that Auth0 protects network access and AI Q&A, annotations are private per Auth0 subject, and the per-request and monthly usage caps are shared across the installation.",
+      "criteria": "- Compare local-only, all-in-one private VPS, and split deployment alternatives, and document the selected private Linux VPS topology.\n- Specify that the Rust API serves the browser, while the extracted corpus, SQLite database, and annotation data persist on a VPS volume; the agent CLI runs beside the API and calls a hosted model endpoint.\n- Specify public HTTPS through a reverse proxy, firewall exposure limited to HTTPS, no public API port, and Auth0 access restricted to an invited allow-list with no public sign-up.\n- Specify that AI requests send the user's question and selected sermon excerpts to the model; the VPS application does not retain prompts or answers and stores aggregate usage only, while the provider may retain and use requests and answers under its normal policy.\n- Record that Auth0 protects network access and AI Q&A, annotations are private per Auth0 subject, and the per-request and monthly usage caps are shared across the installation.",
       "requires": [],
-      "notes": "Google and Microsoft social sign-in are optional Auth0 connections. Do not enable cloud synchronization or retain raw questions in logs."
+      "notes": "Google and Microsoft social sign-in are optional Auth0 connections for allow-listed invitees. The provider may train on and retain submitted content under its normal policy; disclose this to users. Do not retain raw questions in VPS logs or add cloud synchronization."
     },
     {
       "id": "AI-02",

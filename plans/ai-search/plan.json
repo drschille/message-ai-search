@@ -4,7 +4,7 @@
     "name": "Message Search",
     "title": "Private AI-powered bilingual sermon search",
     "workspace": "plans/ai-search",
-    "description": "A private Linux VPS deployment with Auth0 sign-in, grounded bilingual sermon Q&A, citations, per-user private annotations, and an installation-wide usage cap. Questions and selected excerpts are sent to the hosted model endpoint, while only aggregate usage is retained."
+    "description": "A private Linux VPS deployment with Auth0 sign-in, grounded bilingual sermon Q&A, citations, per-user private annotations, and an installation-wide usage cap. The VPS application retains aggregate usage only; the hosted model provider may process, retain, and use requests and answers under its normal policy, including training."
   },
   "areas": [
     {
@@ -45,7 +45,7 @@
       "scope": "M",
       "title": "Document the private VPS and AI data boundary",
       "requires": [],
-      "complete": false
+      "complete": true
     },
     {
       "id": "AI-02",
