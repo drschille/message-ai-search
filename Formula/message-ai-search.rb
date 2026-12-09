@@ -1,8 +1,8 @@
 class MessageAiSearch < Formula
   desc "Local sermon search API with a bundled MessageHub corpus"
   homepage "https://github.com/drschille/message-ai-search"
-  url "https://github.com/drschille/message-ai-search.git", tag: "v0.1.0"
-  version "0.1.0"
+  url "https://github.com/drschille/message-ai-search.git", tag: "v0.1.2"
+  version "0.1.2"
 
   depends_on "rust" => :build
 

@@ -68,3 +68,5 @@ curl -fsS http://127.0.0.1:8987/api/v1/health
 ```
 
 Compose builds the executable with the sermon archive embedded, binds the API to the server's network interfaces, and stores the database and extracted corpus in a named volume. The container restarts automatically after a reboot. Restrict port `8987` with your firewall or reverse proxy if it should not be publicly reachable.
+
+Each versioned GitHub release also publishes ready-to-run Linux binaries for x86_64 and ARM64, with SHA256 checksum files. Download the archive matching the server's architecture, verify it with the adjacent `.sha256` file, extract it, and run `message-search --host 0.0.0.0`.
