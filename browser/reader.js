@@ -31,8 +31,12 @@ class ApiError extends Error {
 async function readApi(path, method = "GET", body) {
   const headers = { Accept: "application/json" };
   const options = { method, headers };
-  if (!await requireAuthentication()) throw new ApiError(401, "Sign in to access sermon and annotation data.");
-  if (authClient) headers.Authorization = `Bearer ${await authClient.getTokenSilently()}`;
+  if (method !== "GET" && !await requireAuthentication()) {
+    throw new ApiError(401, authConfig
+      ? "Sign in to change annotations."
+      : "Annotation changes require Auth0 sign-in, but this service has no Auth0 configuration.");
+  }
+  if (method !== "GET" && authClient) headers.Authorization = `Bearer ${await authClient.getTokenSilently()}`;
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
@@ -50,7 +54,7 @@ function updateAuthControls() {
   authControls.hidden = false;
   signIn.hidden = authenticated;
   signOut.hidden = !authenticated;
-  authStatus.textContent = authenticated ? "Signed in" : "Sign in to search and read sermons.";
+  authStatus.textContent = authenticated ? "Signed in" : "Sign in to save annotations.";
 }
 
 async function loadAuthSdk() {
@@ -65,11 +69,15 @@ async function loadAuthSdk() {
 }
 
 async function requireAuthentication() {
-  if (!authReady || authFailed) return false;
-  if (!authConfig || authenticated) return true;
-  authStatus.textContent = "Sign in to access sermon and annotation data.";
-  signIn.hidden = false;
-  return false;
+  if (!authReady || !authConfig || !authClient || !authenticated) {
+    if (authConfig) {
+      authControls.hidden = false;
+      authStatus.textContent = "Sign in to save annotations.";
+      signIn.hidden = false;
+    }
+    return false;
+  }
+  return true;
 }
 
 async function initializeAuthentication() {
@@ -97,7 +105,7 @@ async function initializeAuthentication() {
   } finally {
     authReady = true;
     if (!authFailed) updateAuthControls();
-    if (!authFailed && (!authConfig || authenticated)) openLocation();
+    openLocation();
   }
 }
 

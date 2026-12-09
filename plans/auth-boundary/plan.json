@@ -75,7 +75,7 @@
         "API-01",
         "ANN-01"
       ],
-      "complete": false
+      "complete": true
     },
     {
       "id": "OPS-01",
