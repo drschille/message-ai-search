@@ -14,12 +14,14 @@ try {
     window.apiRequests = [];
     window.loginRequested = false;
     window.logoutRequested = false;
-    window.createAuth0Client = async () => ({
-      isAuthenticated: async () => false,
-      getTokenSilently: async () => 'test-token',
-      loginWithRedirect: async () => { window.loginRequested = true; },
-      logout: async (options) => { window.logoutRequested = options; },
-    });
+    window.auth0 = {
+      createAuth0Client: async () => ({
+        isAuthenticated: async () => false,
+        getTokenSilently: async () => 'test-token',
+        loginWithRedirect: async () => { window.loginRequested = true; },
+        logout: async (options) => { window.logoutRequested = options; },
+      }),
+    };
     window.fetch = async (path, options = {}) => {
       if (path === '/auth/config') return new Response(JSON.stringify({ domain: 'tenant.example', audience: 'api', clientId: 'client' }));
       if (path.startsWith('/api/v1/')) apiRequests.push({ path, authorization: options.headers?.Authorization });
@@ -37,14 +39,16 @@ try {
   const signedIn = await open(base, `
     window.apiRequests = [];
     window.logoutRequested = false;
-    window.createAuth0Client = async (options) => {
-      window.authOptions = options;
-      return {
-        isAuthenticated: async () => true,
-        getTokenSilently: async () => 'test-token',
-        loginWithRedirect: async () => {},
-        logout: async (options) => { window.logoutRequested = options; },
-      };
+    window.auth0 = {
+      createAuth0Client: async (options) => {
+        window.authOptions = options;
+        return {
+          isAuthenticated: async () => true,
+          getTokenSilently: async () => 'test-token',
+          loginWithRedirect: async () => {},
+          logout: async (options) => { window.logoutRequested = options; },
+        };
+      },
     };
     window.fetch = async (path, options = {}) => {
       if (path === '/auth/config') return new Response(JSON.stringify({ domain: 'tenant.example', audience: 'api', clientId: 'client' }));

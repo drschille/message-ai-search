@@ -54,7 +54,7 @@ function updateAuthControls() {
 }
 
 async function loadAuthSdk() {
-  if (window.createAuth0Client) return;
+  if (window.auth0?.createAuth0Client) return;
   await new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "https://cdn.auth0.com/js/auth0-spa-js/2.30/auth0-spa-js.production.js";
@@ -79,7 +79,7 @@ async function initializeAuthentication() {
     authConfig = await response.json();
     if (authConfig) {
       await loadAuthSdk();
-      authClient = await window.createAuth0Client({
+      authClient = await window.auth0.createAuth0Client({
         domain: authConfig.domain,
         clientId: authConfig.clientId,
         authorizationParams: { audience: authConfig.audience, redirect_uri: location.origin },
@@ -96,7 +96,7 @@ async function initializeAuthentication() {
     authControls.hidden = false;
   } finally {
     authReady = true;
-    updateAuthControls();
+    if (!authFailed) updateAuthControls();
     if (!authFailed && (!authConfig || authenticated)) openLocation();
   }
 }
