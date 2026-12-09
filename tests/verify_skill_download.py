@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 from urllib.parse import quote, urlencode
+from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 from zipfile import ZipFile
 
@@ -93,7 +94,12 @@ def api(origin, path, *, method="GET", payload=None, status=200):
     if payload is not None:
         request.data = json.dumps(payload).encode()
         request.add_header("Content-Type", "application/json")
-    with LOCAL_HTTP.open(request, timeout=5) as response:
+    try:
+        response = LOCAL_HTTP.open(request, timeout=5)
+    except HTTPError as error_response:
+        assert error_response.code == status
+        response = error_response
+    with response:
         assert response.status == status
         if status == 204:
             assert response.read() == b""
@@ -125,13 +131,9 @@ def verify_workflows(origin, binaries, workspace, database):
     filter_path = "/annotations?" + urlencode({"passageId": passage_id})
     original = api(origin, path)
     assert original["citation"] == citation and original["text"] == "🔔 Listen. Listen before you reply. Listen before deciding what to say."
-    payload = {
-        "passageId": passage_id, "kind": "highlight", "body": None, "color": "#FFD54F",
-        "anchor": {"type": "range", "start": 3, "end": 9, "quote": "Listen"},
-    }
-    saved = api(origin, "/annotations", method="POST", payload=payload, status=201)
-    assert api(origin, filter_path) == [saved]
-    annotation_path = "/annotations/" + quote(saved["annotationId"], safe="")
+    assert api(origin, filter_path) == []
+    assert api(origin, "/annotations", method="POST", payload={}, status=401)["error"]["code"] == "unauthorized"
+    annotation_path = "/annotations/test-id"
 
     import_fixture(binaries, workspace, database, "🔔 Please Listen. Listen before you reply. Listen before deciding what to say.")
     historical = api(origin, path)
@@ -140,11 +142,9 @@ def verify_workflows(origin, binaries, workspace, database):
     assert current_id != passage_id
     current = api(origin, "/passages/" + quote(current_id, safe=""))
     assert current["text"] == "🔔 Please Listen. Listen before you reply. Listen before deciding what to say."
-    assert api(origin, filter_path) == [saved]
-    updated = api(origin, annotation_path, method="PATCH", payload={"color": "#81C784"})
-    assert updated["color"] == "#81C784" and updated["anchor"] == saved["anchor"]
-    assert updated["passageId"] == passage_id and updated["createdAt"] == saved["createdAt"]
-    api(origin, annotation_path, method="DELETE", status=204)
+    assert api(origin, filter_path) == []
+    assert api(origin, annotation_path, method="PATCH", payload={"color": "#81C784"}, status=401)["error"]["code"] == "unauthorized"
+    assert api(origin, annotation_path, method="DELETE", status=401)["error"]["code"] == "unauthorized"
     assert api(origin, filter_path) == []
     assert api(origin, "/search?" + urlencode({"q": "meeting postponed"}))["items"] == []
 
@@ -162,7 +162,7 @@ def main():
             verify_download(origin, workspace)
             verify_workflows(origin, binaries, workspace, database)
     assert not workspace.exists()
-    print("Verified skill download, Boolean expansion, spelling lookup, exact quotes, evidence gaps, citations, and annotations.")
+    print("Verified skill download, public reads, protected annotation writes, Boolean search, vocabulary, and citations.")
 
 
 if __name__ == "__main__":

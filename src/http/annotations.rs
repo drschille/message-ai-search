@@ -171,12 +171,7 @@ async fn create(
         color: request.color,
     };
     let annotation = state
-        .with_store(move |store| {
-            store.create_annotation_for_owner(
-                input,
-                Some(subject.as_str()),
-            )
-        })
+        .with_store(move |store| store.create_annotation_for_owner(input, Some(subject.as_str())))
         .await?;
     Ok((StatusCode::CREATED, Json(annotation.into())))
 }
@@ -193,11 +188,7 @@ async fn list(
     };
     let annotations = state
         .with_store(move |store| {
-            store.list_annotations_for_owner(
-                query.passage_id.as_deref(),
-                sort,
-                None,
-            )
+            store.list_annotations_for_owner(query.passage_id.as_deref(), sort, None)
         })
         .await?;
     Ok(Json(annotations.into_iter().map(Into::into).collect()))
@@ -238,11 +229,7 @@ async fn update(
     };
     let annotation = state
         .with_store(move |store| {
-            store.update_annotation_for_owner(
-                &id,
-                patch,
-                Some(subject.as_str()),
-            )
+            store.update_annotation_for_owner(&id, patch, Some(subject.as_str()))
         })
         .await?;
     Ok(Json(annotation.into()))
@@ -257,12 +244,7 @@ async fn remove(
     check_origin(&state, &headers)?;
     let id = annotation_id(id)?;
     state
-        .with_store(move |store| {
-            store.delete_annotation_for_owner(
-                &id,
-                Some(subject.as_str()),
-            )
-        })
+        .with_store(move |store| store.delete_annotation_for_owner(&id, Some(subject.as_str())))
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

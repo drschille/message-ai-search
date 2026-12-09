@@ -551,7 +551,10 @@ async fn annotation_reads_are_public_across_owners_and_keep_filters_and_sorting(
     assert_eq!(
         server
             .get(
-                &format!("{ANNOTATIONS}?passageId={}", passages[1].citation.passage_id),
+                &format!(
+                    "{ANNOTATIONS}?passageId={}",
+                    passages[1].citation.passage_id
+                ),
                 200,
             )
             .await

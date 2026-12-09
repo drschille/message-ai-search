@@ -84,9 +84,7 @@ impl Auth0Config {
                 let audience = audience.trim().to_owned();
                 let client_id = client_id.trim().to_owned();
                 let issuer = format!("https://{domain}/");
-                let jwks_uri = format!(
-                    "https://{domain}/.well-known/jwks.json"
-                );
+                let jwks_uri = format!("https://{domain}/.well-known/jwks.json");
                 Ok(Some(Self {
                     domain,
                     audience,
@@ -306,20 +304,24 @@ mod tests {
             .unwrap()
             .is_some()
         );
-        assert!(Auth0Config::from_values(
-            Some("example.auth0.com".into()),
-            None,
-            Some("client-id".into()),
-        )
-        .unwrap()
-        .is_none());
-        assert!(Auth0Config::from_values(
-            Some(" ".into()),
-            Some("audience".into()),
-            Some("client-id".into()),
-        )
-        .unwrap()
-        .is_none());
+        assert!(
+            Auth0Config::from_values(
+                Some("example.auth0.com".into()),
+                None,
+                Some("client-id".into()),
+            )
+            .unwrap()
+            .is_none()
+        );
+        assert!(
+            Auth0Config::from_values(
+                Some(" ".into()),
+                Some("audience".into()),
+                Some("client-id".into()),
+            )
+            .unwrap()
+            .is_none()
+        );
     }
 
     #[test]
@@ -334,14 +336,89 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn network_listener_starts_without_auth0() {
+    async fn network_listener_without_auth0_serves_public_reads_and_rejects_writes() {
         let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("search.sqlite");
+        let mut store = ReadStore::open(&database).unwrap();
+        let spans = [0..7];
+        let sermon_id = store
+            .write_sermon(&crate::SermonInput {
+                source_key: "fixture",
+                title: "Title",
+                date_code: "00-0000",
+                passages: &[crate::PassageInput {
+                    source_key: "passage",
+                    passage_number: 1,
+                    text: "Attend watch.",
+                    spans: &spans,
+                }],
+            })
+            .unwrap();
+        let passage = store
+            .sermon(&sermon_id)
+            .unwrap()
+            .unwrap()
+            .passages
+            .remove(0);
+        store
+            .create_annotation_for_owner(
+                crate::NewAnnotation {
+                    passage_id: passage.citation.passage_id.clone(),
+                    anchor: crate::AnnotationAnchor::Span {
+                        span_id: passage.spans[0].span_id.clone(),
+                    },
+                    kind: crate::AnnotationKind::Note,
+                    body: Some("Public note".into()),
+                    color: None,
+                },
+                Some("auth0|alice"),
+            )
+            .unwrap();
+        drop(store);
         let address: SocketAddr = "0.0.0.0:0".parse().unwrap();
-        assert!(
-            LocalService::bind_on_with_auth(directory.path().join("search.sqlite"), address, None)
-                .await
-                .is_ok()
-        );
+        let service = LocalService::bind_on_with_auth(&database, address, None)
+            .await
+            .unwrap();
+        let port = service.origin().rsplit(':').next().unwrap();
+        let origin = format!("http://127.0.0.1:{port}");
+        let task = tokio::spawn(service.serve(annotations::routes().merge(browser::routes())));
+        let client = reqwest::Client::new();
+        for path in [
+            "/api/v1/health",
+            "/api/v1/search?q=watch",
+            "/api/v1/search/vocabulary?term=watch",
+            &format!("/api/v1/sermons/{sermon_id}"),
+            &format!("/api/v1/passages/{}", passage.citation.passage_id),
+            "/api/v1/annotations",
+        ] {
+            assert_eq!(
+                client
+                    .get(format!("{origin}{path}"))
+                    .send()
+                    .await
+                    .unwrap()
+                    .status(),
+                StatusCode::OK,
+                "{path}"
+            );
+        }
+        let annotations = client
+            .get(format!("{origin}/api/v1/annotations"))
+            .send()
+            .await
+            .unwrap()
+            .json::<serde_json::Value>()
+            .await
+            .unwrap();
+        assert_eq!(annotations[0]["body"], "Public note");
+        let mutation = client
+            .post(format!("{origin}/api/v1/annotations"))
+            .json(&serde_json::json!({}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(mutation.status(), StatusCode::UNAUTHORIZED);
+        task.abort();
     }
 
     #[tokio::test]
@@ -625,6 +702,13 @@ mod tests {
             .unwrap();
         assert_eq!(public_list, other_public_list);
         assert_eq!(public_list.as_array().unwrap().len(), 3);
+        assert!(
+            public_list
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|item| item["annotationId"] == bob_created["annotationId"])
+        );
         let other_update = client
             .patch(format!("{url}/{annotation_id}"))
             .bearer_auth(&bob)
