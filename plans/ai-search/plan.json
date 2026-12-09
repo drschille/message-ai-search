@@ -54,7 +54,7 @@
       "scope": "M",
       "title": "Define the grounded bilingual AI API contract",
       "requires": [],
-      "complete": false
+      "complete": true
     },
     {
       "id": "AI-03",
