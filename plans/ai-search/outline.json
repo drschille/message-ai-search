@@ -1,135 +1,242 @@
 {
   "project": {
     "name": "Message Search",
-    "title": "AI-powered bilingual sermon search",
+    "title": "Private AI-powered bilingual sermon search",
     "workspace": "plans/ai-search",
-    "description": "Personal MVP that extends the existing Message Search reader with grounded AI Q&A, bilingual answers, passage citations, and cost visibility. Notes, highlights, quote translation, sermon preparation, accounts, and cloud-synced personal data are future work."
+    "description": "A private Linux VPS deployment with Auth0 sign-in, grounded bilingual sermon Q&A, citations, per-user private annotations, and an installation-wide usage cap. Questions and selected excerpts are sent to the hosted model endpoint, while only aggregate usage is retained."
   },
   "areas": [
-    { "label": "Domain and API contracts", "color": "#FBBF24" },
-    { "label": "AI search and backend", "color": "#34D399" },
-    { "label": "Browser client", "color": "#F472B6" },
-    { "label": "Infrastructure and privacy", "color": "#60A5FA" }
+    {
+      "label": "Contracts & privacy",
+      "color": "#FBBF24"
+    },
+    {
+      "label": "Identity & annotation ownership",
+      "color": "#60A5FA"
+    },
+    {
+      "label": "AI backend",
+      "color": "#34D399"
+    },
+    {
+      "label": "Browser client",
+      "color": "#F472B6"
+    },
+    {
+      "label": "Runtime & operations",
+      "color": "#A78BFA"
+    }
   ],
   "waves": [
     "Decisions and contracts",
-    "Corpus retrieval and model adapter",
-    "AI answer endpoint",
-    "Usage measurement and cost limits",
-    "Browser workflow",
-    "Answer rendering and usage visibility",
-    "Prepare the chosen runtime"
+    "Retrieval, model adapter, and Auth0 configuration",
+    "API authentication",
+    "AI endpoint, annotation ownership, and browser login",
+    "Usage limits, question form, and legacy migration",
+    "Answer and usage presentation",
+    "Private VPS deployment"
   ],
   "tasks": [
     {
       "id": "AI-01",
       "wave": 1,
-      "area": "Infrastructure and privacy",
+      "area": "Contracts & privacy",
       "scope": "M",
-      "title": "Choose the personal MVP deployment and privacy boundary",
-      "description": "Compare local deployment, frontend and backend on a VPS, and split deployment with only the model endpoint on a VPS. Decide where the corpus and request data live, what is sent to the model, and the access boundary for one personal user. Avoid adding full accounts while keeping a future multi-user path possible.",
-      "criteria": "- Document the selected deployment mode and the alternatives considered in docs/.\n- Specify storage locations for the corpus, questions, logs, and future personal notes.\n- Specify data sent to the model endpoint and how the personal service is protected without introducing a full account system.\n- Record the changes required to support later accounts or private multi-user distribution.",
+      "title": "Document the private VPS and AI data boundary",
+      "description": "Record the selected personal deployment and privacy behavior for the AI MVP, replacing the unresolved local-versus-VPS choice.",
+      "criteria": "- Compare local-only, all-in-one private VPS, and split deployment alternatives, and document the selected private Linux VPS topology.\n- Specify that the browser, Rust API, corpus, SQLite database, and annotation data live on the VPS persistent volume; the agent CLI runs beside the API and calls a hosted model endpoint.\n- Specify that AI requests send the user's question and selected sermon excerpts to the model, while prompts and answers are not retained and only aggregate usage is stored.\n- Record that Auth0 protects network access and AI Q&A, annotations are private per Auth0 subject, and the per-request and monthly usage caps are shared across the installation.",
       "requires": [],
-      "notes": "The user has not yet chosen local versus VPS-hosted storage. Treat this decision as an input to deployment work, not as authorization to sync personal data to a cloud service."
+      "notes": "Google and Microsoft social sign-in are optional Auth0 connections. Do not enable cloud synchronization or retain raw questions in logs."
     },
     {
       "id": "AI-02",
       "wave": 1,
-      "area": "Domain and API contracts",
+      "area": "Contracts & privacy",
       "scope": "M",
-      "title": "Define the grounded bilingual AI search contract",
-      "description": "Specify the AI question request and response, citations, usage metadata, and failures for the existing Rust HTTP service. The answer contains a response in the question language and a version in the corpus passage's original language.",
-      "criteria": "- Document request and response examples, including query language, original-language answer, and passage citations.\n- Every cited claim resolves through an existing passageId and includes checkable source text.\n- Define usage and cost metadata, unavailable-estimate behavior, and budget-limit responses.\n- Define outcomes for empty retrieval, insufficient evidence, invalid input, and model failure.\n- Make clear which content is a direct quotation and when the corpus does not support an answer.",
+      "title": "Define the grounded bilingual AI API contract",
+      "description": "Specify the question request, bilingual response, citations, aggregate usage fields, budget behavior, and failure outcomes.",
+      "criteria": "- Document request and response examples for an answer in the question language and a companion answer in the sermon source language.\n- Require each cited claim to reference an existing passageId and include a checkable source excerpt with sermon title, date, and passage number.\n- Define token usage, calculable or unavailable cost estimates, shared-cap state, and the response when a request is blocked before model invocation.\n- Define empty-retrieval, insufficient-evidence, invalid-input, timeout, malformed-model-output, and model-failure responses.\n- Distinguish exact source quotations from generated explanation and require an explicit no-support response when the corpus lacks evidence.",
       "requires": [],
-      "notes": "Search language means the language used in the user's question. Original language means the language of the source sermon passage. Reuse the current citation fields and passage IDs where possible."
+      "notes": "The response uses current passage IDs and citation fields. The question language is the language the user writes in; source language is the sermon passage's language."
     },
     {
       "id": "AI-03",
       "wave": 2,
-      "area": "AI search and backend",
+      "area": "AI backend",
       "scope": "M",
-      "title": "Retrieve and package corpus evidence for AI questions",
-      "description": "Use the current search and reading APIs to find relevant passages and prepare bounded evidence for the model adapter.",
-      "criteria": "- Retrieve relevant current passages from the corpus for a natural-language question.\n- Preserve passage IDs, citation metadata, and source text in each evidence item.\n- Bound the number and total size of passages passed to the model.\n- Return an explicit no-evidence result when retrieval finds no usable passages.",
-      "requires": ["AI-02"],
-      "notes": "Keep corpus retrieval separate from model invocation so evidence selection and AI usage can be inspected independently."
+      "title": "Retrieve bounded sermon evidence for a question",
+      "description": "Use the existing search and reading store to select evidence independently of model invocation.",
+      "criteria": "- Retrieve relevant current passages for a natural-language question.\n- Preserve passageId, citation metadata, and canonical source text in each evidence item.\n- Bound evidence by passage count and total input size before returning it to the model adapter.\n- Return an explicit no-evidence result when no usable current passage is found.",
+      "requires": [
+        "AI-02"
+      ],
+      "notes": "Keep retrieval deterministic and separate from the CLI adapter so evidence selection can be inspected and tested."
     },
     {
       "id": "AI-04",
       "wave": 2,
-      "area": "AI search and backend",
+      "area": "AI backend",
       "scope": "M",
-      "title": "Connect the agent CLI to the configured model endpoint",
-      "description": "Add a backend adapter that invokes the agent CLI with a question and bounded corpus evidence, then converts its result to the agreed response shape.",
-      "criteria": "- Read the CLI command, model endpoint, and credentials from server-side configuration.\n- Send the question and selected corpus evidence to the CLI and preserve source passage IDs in its result.\n- Return a structured result compatible with AI-02.\n- Handle timeout, nonzero exit, malformed output, and missing configuration as explicit errors.\n- Keep secrets out of client assets and ordinary logs.",
-      "requires": ["AI-01", "AI-02"],
-      "notes": "The chosen deployment from AI-01 determines where the CLI adapter runs. Do not commit model credentials or assume a specific provider before configuration is selected."
+      "title": "Run a configurable agent CLI beside the API",
+      "description": "Implement the server-side model adapter using a configurable agent CLI that calls the hosted model endpoint.",
+      "criteria": "- Read the CLI command, model endpoint, credentials, and timeout from server-side configuration.\n- Send the question and bounded passage evidence to the CLI and preserve source passage IDs in its structured result.\n- Return output conforming to AI-02 and explicitly handle missing configuration, timeout, nonzero exit, and malformed output.\n- Keep credentials, full questions, and internal CLI output out of browser assets and ordinary logs.",
+      "requires": [
+        "AI-01",
+        "AI-02"
+      ],
+      "notes": "Run the CLI on the private VPS beside the Rust API. Do not bind the model adapter as a public service or assume a specific provider."
+    },
+    {
+      "id": "AUTH-01",
+      "wave": 2,
+      "area": "Identity & annotation ownership",
+      "scope": "M",
+      "title": "Configure Auth0 and guard network listeners",
+      "description": "Load Auth0 settings at runtime, require them before network exposure, and provide public browser bootstrap settings.",
+      "criteria": "- Read the Auth0 issuer/domain, API audience, and browser client ID from server-side environment configuration.\n- Permit loopback startup without Auth0, but refuse non-loopback startup when Auth0 configuration is missing or incomplete.\n- Expose only the public Auth0 client settings required by the browser before login; never expose a client secret.",
+      "requires": [
+        "AI-01"
+      ],
+      "notes": "Register the deployed origin's callback, logout, and allowed web origins in Auth0."
+    },
+    {
+      "id": "AUTH-02",
+      "wave": 3,
+      "area": "Identity & annotation ownership",
+      "scope": "M",
+      "title": "Validate Auth0 tokens on API data routes",
+      "description": "Protect sermon and annotation data routes with Auth0 bearer access tokens.",
+      "criteria": "- Validate token signature, issuer, audience, and expiration using Auth0 signing keys.\n- Require a valid bearer token for data routes while leaving health and public auth configuration endpoints available without a token.\n- Return the standard 401 unauthorized error for missing or invalid tokens.\n- Verify loopback mode without Auth0 preserves its existing unauthenticated behavior.",
+      "requires": [
+        "AUTH-01"
+      ],
+      "notes": "Use cached signing keys and refresh when a token refers to a new key; fail closed if validation cannot be completed."
     },
     {
       "id": "AI-05",
-      "wave": 3,
-      "area": "AI search and backend",
+      "wave": 4,
+      "area": "AI backend",
       "scope": "M",
-      "title": "Expose the end-to-end AI question and answer endpoint",
-      "description": "Add an API route that validates a question, retrieves corpus evidence, invokes the agent CLI, and returns grounded bilingual answers with resolvable citations.",
-      "criteria": "- One API request composes AI-03 retrieval and AI-04 generation.\n- Successful responses conform to AI-02 and link each cited source to an existing passageId.\n- Empty retrieval, insufficient evidence, invalid input, timeout, and model failure return the documented outcomes.\n- Existing text search and passage reading routes remain usable.",
-      "requires": ["AI-03", "AI-04"],
-      "notes": "The current browser and Rust service share an origin; extend the existing API and reader patterns where practical."
+      "title": "Expose the authenticated AI question endpoint",
+      "description": "Compose evidence retrieval and model generation behind the existing Rust HTTP service.",
+      "criteria": "- Add a question route that validates input, retrieves AI-03 evidence, invokes AI-04, and returns the AI-02 response.\n- Require Auth0 authentication in network mode and leave existing text search and passage-reading routes functional.\n- Return the documented empty-evidence, insufficient-evidence, validation, timeout, and model-error outcomes.\n- Ensure every returned citation resolves to an existing passageId and includes source text.",
+      "requires": [
+        "AI-03",
+        "AI-04",
+        "AUTH-02"
+      ],
+      "notes": "Do not persist the raw question or answer in the API request path."
+    },
+    {
+      "id": "AUTH-03",
+      "wave": 4,
+      "area": "Identity & annotation ownership",
+      "scope": "M",
+      "title": "Scope annotation storage to Auth0 users",
+      "description": "Add persistent annotation ownership and enforce it in every annotation operation.",
+      "criteria": "- Add a nullable owner subject through a SQLite migration without deleting or rewriting existing annotation data.\n- Associate new authenticated annotations with the validated Auth0 subject.\n- Scope annotation listing, update, and delete operations to that subject; treat another user's record as not found.\n- Keep existing unassigned annotations inaccessible by ID and absent from lists in authenticated mode.",
+      "requires": [
+        "AUTH-02"
+      ],
+      "notes": "In unauthenticated loopback mode, retain the current local-store behavior."
+    },
+    {
+      "id": "AUTH-05",
+      "wave": 4,
+      "area": "Identity & annotation ownership",
+      "scope": "M",
+      "title": "Add Auth0 browser login and logout",
+      "description": "Integrate Auth0 Universal Login with the embedded browser and authenticated API calls.",
+      "criteria": "- Present login before requesting sermon or annotation data when Auth0 is enabled; preserve no-login loopback behavior when it is disabled.\n- Complete Auth0 login and logout with Authorization Code Flow and PKCE, and attach access tokens to every data API request.\n- Offer Google and Microsoft when those social connections are enabled in the Auth0 application.\n- Verify signed-out, signed-in, callback, logout, and API-token behavior in browser coverage.",
+      "requires": [
+        "AUTH-02"
+      ],
+      "notes": "Auth0 owns provider credential handling; the browser must not store or receive a client secret."
     },
     {
       "id": "AI-06",
-      "wave": 4,
-      "area": "AI search and backend",
+      "wave": 5,
+      "area": "AI backend",
       "scope": "M",
-      "title": "Measure AI usage and enforce configurable cost limits",
-      "description": "Record per-request model usage and cost estimates and prevent model calls after configured request or aggregate limits have been reached.",
-      "criteria": "- Report per-request token usage when available and a model-based cost estimate when calculable.\n- Clearly mark unavailable cost estimates instead of reporting a fabricated value.\n- Support configurable per-request and aggregate usage limits.\n- Reject a request before model invocation when a configured limit has been reached and return the AI-02 budget response.\n- Avoid retaining complete private questions in usage records unless required by the selected storage decision.",
-      "requires": ["AI-05"],
-      "notes": "The initial user is one person. Keep limits configurable; account-level quotas are future work."
+      "title": "Track aggregate usage and enforce shared caps",
+      "description": "Record aggregate model usage and block calls when configured per-request or monthly installation limits are reached.",
+      "criteria": "- Return token usage when available and a cost estimate only when the model and pricing data make it calculable; otherwise report unavailable.\n- Support configurable per-request and monthly installation-wide usage caps shared across Auth0 users.\n- Check limits before model invocation and return the AI-02 budget response without calling the model when a cap is reached.\n- Persist aggregate usage only; do not retain complete questions or answers in usage records.\n- Handle concurrent requests without allowing them to bypass the configured aggregate cap.",
+      "requires": [
+        "AI-05"
+      ],
+      "notes": "Usage is shared by the installation rather than divided into per-user quotas."
     },
     {
       "id": "AI-07",
       "wave": 5,
       "area": "Browser client",
       "scope": "M",
-      "title": "Add the AI search form and request states to the reader",
-      "description": "Extend the existing browser interface with a natural-language question field connected to the AI search endpoint.",
-      "criteria": "- A user can submit a natural-language question from the existing reader.\n- The interface communicates loading, validation errors, no-evidence results, and API or model errors.\n- Prevent accidental duplicate submissions while a request is in progress.\n- Keep the existing direct text-search workflow available.",
-      "requires": ["AI-02", "AI-05"],
-      "notes": "Use the existing browser assets under browser/ and preserve the current search and passage-link behavior."
+      "title": "Add the AI question form and request states",
+      "description": "Extend the current browser reader with an authenticated natural-language question workflow.",
+      "criteria": "- Let a signed-in user submit a natural-language question to the AI endpoint.\n- Communicate loading, validation errors, no-evidence results, budget rejection, and API or model failures.\n- Prevent duplicate submissions while an AI request is in progress.\n- Keep direct text search and existing passage navigation available.",
+      "requires": [
+        "AI-05",
+        "AUTH-05"
+      ],
+      "notes": "Use the existing browser assets and do not retain prompts or answers in browser storage."
+    },
+    {
+      "id": "AUTH-04",
+      "wave": 5,
+      "area": "Identity & annotation ownership",
+      "scope": "S",
+      "title": "Provide explicit migration for unassigned annotations",
+      "description": "Give operators a deliberate way to assign pre-Auth0 annotation records to one selected Auth0 account.",
+      "criteria": "- Add a documented operator command that assigns only unowned annotations to the selected Auth0 subject.\n- Preserve annotation IDs, anchors, content, and timestamps during migration.\n- Make the operation transactional and safe to rerun when no unassigned rows remain.\n- Verify that Auth0 users cannot access the records before assignment and the selected user can after assignment.",
+      "requires": [
+        "AUTH-03"
+      ],
+      "notes": "Never assign legacy annotations automatically to the first user who signs in."
     },
     {
       "id": "AI-08",
       "wave": 6,
       "area": "Browser client",
       "scope": "M",
-      "title": "Render bilingual answers and linked source passages",
-      "description": "Display the answer in the question language and original-language source content, with citations that open the corresponding formatted sermon passage.",
-      "criteria": "- Render the question-language answer and original-language content as clearly separated sections.\n- Each cited source shows sermon title, date, passage number, and the checkable excerpt.\n- Opening a citation navigates to the corresponding passage in the existing reader.\n- Render sermon formatting supported by the current passage data without changing the canonical source text.",
-      "requires": ["AI-07"],
-      "notes": "A citation is a verifiable corpus passage, not an uncited AI assertion."
+      "title": "Render bilingual answers and linked citations",
+      "description": "Present the grounded answer, source-language version, and verifiable sermon citations in the reader.",
+      "criteria": "- Render the answer in the question language separately from the source-language answer or passage content.\n- Show each citation's title, date, passage number, and checkable excerpt.\n- Open citations at the referenced passageId in the existing reader.\n- Preserve canonical passage text and supported sermon formatting.",
+      "requires": [
+        "AI-07"
+      ],
+      "notes": "A citation must resolve to corpus text; generated prose must not be presented as a direct quotation."
     },
     {
       "id": "AI-09",
       "wave": 6,
       "area": "Browser client",
       "scope": "S",
-      "title": "Show per-query AI usage and budget status",
-      "description": "Expose the usage metadata returned by the backend and explain when the configured AI budget blocks another query.",
-      "criteria": "- After a completed query, display available token usage and the cost estimate or its unavailable state.\n- When a limit blocks a request, explain that no model call was made.\n- Do not imply that a failed or rejected query incurred a model charge when the API reports no invocation.",
-      "requires": ["AI-06", "AI-07"],
-      "notes": "Do not expose provider credentials or internal CLI output in the browser."
+      "title": "Display AI usage and shared budget status",
+      "description": "Show request usage results and explain when the installation-wide budget prevents a model call.",
+      "criteria": "- Display token usage and a cost estimate after a completed request, or the explicit unavailable state.\n- Explain that a blocked request did not invoke the model.\n- Do not imply a model charge for invalid, rejected, or failed requests when no invocation occurred.",
+      "requires": [
+        "AI-06",
+        "AI-07"
+      ],
+      "notes": "Never expose provider credentials or raw CLI output."
     },
     {
       "id": "AI-10",
       "wave": 7,
-      "area": "Infrastructure and privacy",
+      "area": "Runtime & operations",
       "scope": "M",
-      "title": "Configure the app for the selected personal deployment mode",
-      "description": "Provide the runtime configuration and operator instructions to start or deploy the frontend, Rust backend, and agent CLI/model endpoint according to AI-01.",
-      "criteria": "- Frontend, backend, and model adapter can be started or deployed using the selected topology.\n- Model endpoint and credentials are provided server-side through environment configuration and are not embedded in browser assets.\n- Document setup, updates, data location, and backups for any locally stored data.\n- Keep the deployment private according to the access boundary selected in AI-01.",
-      "requires": ["AI-01", "AI-06", "AI-08", "AI-09"],
-      "notes": "Do not add account creation or cloud synchronization in this task; preserve a path to revisit those choices later."
+      "title": "Deploy and document the private Linux VPS setup",
+      "description": "Configure the existing app deployment for the AI service, Auth0, hosted model endpoint, persistent data, and operator maintenance.",
+      "criteria": "- Start the browser, Rust API, and agent CLI on the selected private Linux VPS topology using documented commands.\n- Provide Auth0 and model endpoint settings through server-side environment configuration; keep secrets out of browser assets and source control.\n- Persist the corpus, SQLite database, per-user annotations, and aggregate usage in the VPS volume and document backup and restore steps.\n- Restrict network access and verify startup refuses a non-loopback listener without Auth0 configuration.\n- Document installation, updates, provider setup, data locations, and recovery.",
+      "requires": [
+        "AI-01",
+        "AI-06",
+        "AI-08",
+        "AI-09",
+        "AUTH-04",
+        "AUTH-05"
+      ],
+      "notes": "Deploy the same Linux container or release artifact; do not add public account creation, prompt history, or cloud synchronization."
     }
   ]
 }
