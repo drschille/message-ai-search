@@ -551,7 +551,6 @@ mod tests {
         let url = format!("{origin}/api/v1/annotations");
         let old_notes = client
             .get(&url)
-            .bearer_auth(&alice)
             .send()
             .await
             .unwrap()
@@ -559,40 +558,73 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(old_notes.as_array().unwrap().len(), 1);
+        let payload = serde_json::json!({
+            "passageId": passage.citation.passage_id,
+            "anchor": {"type":"span", "spanId": passage.spans[0].span_id},
+            "kind":"note", "body":"Alice note", "color":null
+        });
+        for request in [
+            client.post(&url).json(&payload),
+            client.post(&url).bearer_auth("not-a-jwt").json(&payload),
+        ] {
+            let response = request.send().await.unwrap();
+            assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        }
         let created = client
             .post(&url)
             .bearer_auth(&alice)
-            .json(&serde_json::json!({
-                "passageId": passage.citation.passage_id,
-                "anchor": {"type":"span", "spanId": passage.spans[0].span_id},
-                "kind":"note", "body":"Alice note", "color":null
-            }))
+            .json(&payload)
             .send()
             .await
             .unwrap();
         assert_eq!(created.status(), StatusCode::CREATED);
         let created = created.json::<serde_json::Value>().await.unwrap();
         let annotation_id = created["annotationId"].as_str().unwrap();
-        let alice_list = client
-            .get(&url)
-            .bearer_auth(&alice)
+        let unauthorized_update = client
+            .patch(format!("{url}/{annotation_id}"))
+            .json(&serde_json::json!({"body":"anonymous edit"}))
             .send()
             .await
-            .unwrap()
-            .json::<serde_json::Value>()
+            .unwrap();
+        assert_eq!(unauthorized_update.status(), StatusCode::UNAUTHORIZED);
+        let unauthorized_delete = client
+            .delete(format!("{url}/{annotation_id}"))
+            .send()
             .await
             .unwrap();
-        let bob_list = client
-            .get(&url)
+        assert_eq!(unauthorized_delete.status(), StatusCode::UNAUTHORIZED);
+        let bob_created = client
+            .post(&url)
             .bearer_auth(&bob)
+            .json(&serde_json::json!({
+                "passageId": passage.citation.passage_id,
+                "anchor": {"type":"span", "spanId": passage.spans[0].span_id},
+                "kind":"note", "body":"Bob note", "color":null
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(bob_created.status(), StatusCode::CREATED);
+        let bob_created = bob_created.json::<serde_json::Value>().await.unwrap();
+        let public_list = client
+            .get(&url)
             .send()
             .await
             .unwrap()
             .json::<serde_json::Value>()
             .await
             .unwrap();
-        assert_eq!(alice_list, bob_list);
-        assert_eq!(alice_list.as_array().unwrap().len(), 2);
+        let other_public_list = client
+            .get(&url)
+            .bearer_auth("not-a-jwt")
+            .send()
+            .await
+            .unwrap()
+            .json::<serde_json::Value>()
+            .await
+            .unwrap();
+        assert_eq!(public_list, other_public_list);
+        assert_eq!(public_list.as_array().unwrap().len(), 3);
         let other_update = client
             .patch(format!("{url}/{annotation_id}"))
             .bearer_auth(&bob)
@@ -608,10 +640,24 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(other_delete.status(), StatusCode::NOT_FOUND);
+        let alice_update = client
+            .patch(format!("{url}/{annotation_id}"))
+            .bearer_auth(&alice)
+            .json(&serde_json::json!({"body":"Alice updated"}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(alice_update.status(), StatusCode::OK);
+        let alice_delete = client
+            .delete(format!("{url}/{annotation_id}"))
+            .bearer_auth(&alice)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(alice_delete.status(), StatusCode::NO_CONTENT);
         assert_eq!(
             client
                 .get(&url)
-                .bearer_auth(&alice)
                 .send()
                 .await
                 .unwrap()

@@ -63,7 +63,7 @@
       "requires": [
         "AUTH-01"
       ],
-      "complete": false
+      "complete": true
     },
     {
       "id": "WEB-01",

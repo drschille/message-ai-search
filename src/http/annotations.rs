@@ -156,7 +156,7 @@ enum Sort {
 
 async fn create(
     State(state): State<ServiceState>,
-    subject: Option<Extension<AuthSubject>>,
+    Extension(AuthSubject(subject)): Extension<AuthSubject>,
     request: Request,
 ) -> Result<(StatusCode, Json<AnnotationResponse>), ApiError> {
     let request: CreateRequest = write_json(&state, request).await?;
@@ -174,7 +174,7 @@ async fn create(
         .with_store(move |store| {
             store.create_annotation_for_owner(
                 input,
-                subject.as_ref().map(|Extension(user)| user.0.as_str()),
+                Some(subject.as_str()),
             )
         })
         .await?;
@@ -183,7 +183,6 @@ async fn create(
 
 async fn list(
     State(state): State<ServiceState>,
-    subject: Option<Extension<AuthSubject>>,
     query: Result<Query<ListQuery>, QueryRejection>,
 ) -> Result<Json<Vec<AnnotationResponse>>, ApiError> {
     let Query(query) =
@@ -197,7 +196,7 @@ async fn list(
             store.list_annotations_for_owner(
                 query.passage_id.as_deref(),
                 sort,
-                subject.as_ref().map(|Extension(user)| user.0.as_str()),
+                None,
             )
         })
         .await?;
@@ -226,7 +225,7 @@ where
 
 async fn update(
     State(state): State<ServiceState>,
-    subject: Option<Extension<AuthSubject>>,
+    Extension(AuthSubject(subject)): Extension<AuthSubject>,
     id: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<Json<AnnotationResponse>, ApiError> {
@@ -242,7 +241,7 @@ async fn update(
             store.update_annotation_for_owner(
                 &id,
                 patch,
-                subject.as_ref().map(|Extension(user)| user.0.as_str()),
+                Some(subject.as_str()),
             )
         })
         .await?;
@@ -251,7 +250,7 @@ async fn update(
 
 async fn remove(
     State(state): State<ServiceState>,
-    subject: Option<Extension<AuthSubject>>,
+    Extension(AuthSubject(subject)): Extension<AuthSubject>,
     id: Result<Path<String>, PathRejection>,
     headers: HeaderMap,
 ) -> Result<StatusCode, ApiError> {
@@ -261,7 +260,7 @@ async fn remove(
         .with_store(move |store| {
             store.delete_annotation_for_owner(
                 &id,
-                subject.as_ref().map(|Extension(user)| user.0.as_str()),
+                Some(subject.as_str()),
             )
         })
         .await?;
