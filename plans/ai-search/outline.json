@@ -1,0 +1,135 @@
+{
+  "project": {
+    "name": "Message Search",
+    "title": "AI-powered bilingual sermon search",
+    "workspace": "plans/ai-search",
+    "description": "Personal MVP that extends the existing Message Search reader with grounded AI Q&A, bilingual answers, passage citations, and cost visibility. Notes, highlights, quote translation, sermon preparation, accounts, and cloud-synced personal data are future work."
+  },
+  "areas": [
+    { "label": "Domain and API contracts", "color": "#FBBF24" },
+    { "label": "AI search and backend", "color": "#34D399" },
+    { "label": "Browser client", "color": "#F472B6" },
+    { "label": "Infrastructure and privacy", "color": "#60A5FA" }
+  ],
+  "waves": [
+    "Decisions and contracts",
+    "Corpus retrieval and model adapter",
+    "AI answer endpoint",
+    "Usage measurement and cost limits",
+    "Browser workflow",
+    "Answer rendering and usage visibility",
+    "Prepare the chosen runtime"
+  ],
+  "tasks": [
+    {
+      "id": "AI-01",
+      "wave": 1,
+      "area": "Infrastructure and privacy",
+      "scope": "M",
+      "title": "Choose the personal MVP deployment and privacy boundary",
+      "description": "Compare local deployment, frontend and backend on a VPS, and split deployment with only the model endpoint on a VPS. Decide where the corpus and request data live, what is sent to the model, and the access boundary for one personal user. Avoid adding full accounts while keeping a future multi-user path possible.",
+      "criteria": "- Document the selected deployment mode and the alternatives considered in docs/.\n- Specify storage locations for the corpus, questions, logs, and future personal notes.\n- Specify data sent to the model endpoint and how the personal service is protected without introducing a full account system.\n- Record the changes required to support later accounts or private multi-user distribution.",
+      "requires": [],
+      "notes": "The user has not yet chosen local versus VPS-hosted storage. Treat this decision as an input to deployment work, not as authorization to sync personal data to a cloud service."
+    },
+    {
+      "id": "AI-02",
+      "wave": 1,
+      "area": "Domain and API contracts",
+      "scope": "M",
+      "title": "Define the grounded bilingual AI search contract",
+      "description": "Specify the AI question request and response, citations, usage metadata, and failures for the existing Rust HTTP service. The answer contains a response in the question language and a version in the corpus passage's original language.",
+      "criteria": "- Document request and response examples, including query language, original-language answer, and passage citations.\n- Every cited claim resolves through an existing passageId and includes checkable source text.\n- Define usage and cost metadata, unavailable-estimate behavior, and budget-limit responses.\n- Define outcomes for empty retrieval, insufficient evidence, invalid input, and model failure.\n- Make clear which content is a direct quotation and when the corpus does not support an answer.",
+      "requires": [],
+      "notes": "Search language means the language used in the user's question. Original language means the language of the source sermon passage. Reuse the current citation fields and passage IDs where possible."
+    },
+    {
+      "id": "AI-03",
+      "wave": 2,
+      "area": "AI search and backend",
+      "scope": "M",
+      "title": "Retrieve and package corpus evidence for AI questions",
+      "description": "Use the current search and reading APIs to find relevant passages and prepare bounded evidence for the model adapter.",
+      "criteria": "- Retrieve relevant current passages from the corpus for a natural-language question.\n- Preserve passage IDs, citation metadata, and source text in each evidence item.\n- Bound the number and total size of passages passed to the model.\n- Return an explicit no-evidence result when retrieval finds no usable passages.",
+      "requires": ["AI-02"],
+      "notes": "Keep corpus retrieval separate from model invocation so evidence selection and AI usage can be inspected independently."
+    },
+    {
+      "id": "AI-04",
+      "wave": 2,
+      "area": "AI search and backend",
+      "scope": "M",
+      "title": "Connect the agent CLI to the configured model endpoint",
+      "description": "Add a backend adapter that invokes the agent CLI with a question and bounded corpus evidence, then converts its result to the agreed response shape.",
+      "criteria": "- Read the CLI command, model endpoint, and credentials from server-side configuration.\n- Send the question and selected corpus evidence to the CLI and preserve source passage IDs in its result.\n- Return a structured result compatible with AI-02.\n- Handle timeout, nonzero exit, malformed output, and missing configuration as explicit errors.\n- Keep secrets out of client assets and ordinary logs.",
+      "requires": ["AI-01", "AI-02"],
+      "notes": "The chosen deployment from AI-01 determines where the CLI adapter runs. Do not commit model credentials or assume a specific provider before configuration is selected."
+    },
+    {
+      "id": "AI-05",
+      "wave": 3,
+      "area": "AI search and backend",
+      "scope": "M",
+      "title": "Expose the end-to-end AI question and answer endpoint",
+      "description": "Add an API route that validates a question, retrieves corpus evidence, invokes the agent CLI, and returns grounded bilingual answers with resolvable citations.",
+      "criteria": "- One API request composes AI-03 retrieval and AI-04 generation.\n- Successful responses conform to AI-02 and link each cited source to an existing passageId.\n- Empty retrieval, insufficient evidence, invalid input, timeout, and model failure return the documented outcomes.\n- Existing text search and passage reading routes remain usable.",
+      "requires": ["AI-03", "AI-04"],
+      "notes": "The current browser and Rust service share an origin; extend the existing API and reader patterns where practical."
+    },
+    {
+      "id": "AI-06",
+      "wave": 4,
+      "area": "AI search and backend",
+      "scope": "M",
+      "title": "Measure AI usage and enforce configurable cost limits",
+      "description": "Record per-request model usage and cost estimates and prevent model calls after configured request or aggregate limits have been reached.",
+      "criteria": "- Report per-request token usage when available and a model-based cost estimate when calculable.\n- Clearly mark unavailable cost estimates instead of reporting a fabricated value.\n- Support configurable per-request and aggregate usage limits.\n- Reject a request before model invocation when a configured limit has been reached and return the AI-02 budget response.\n- Avoid retaining complete private questions in usage records unless required by the selected storage decision.",
+      "requires": ["AI-05"],
+      "notes": "The initial user is one person. Keep limits configurable; account-level quotas are future work."
+    },
+    {
+      "id": "AI-07",
+      "wave": 5,
+      "area": "Browser client",
+      "scope": "M",
+      "title": "Add the AI search form and request states to the reader",
+      "description": "Extend the existing browser interface with a natural-language question field connected to the AI search endpoint.",
+      "criteria": "- A user can submit a natural-language question from the existing reader.\n- The interface communicates loading, validation errors, no-evidence results, and API or model errors.\n- Prevent accidental duplicate submissions while a request is in progress.\n- Keep the existing direct text-search workflow available.",
+      "requires": ["AI-02", "AI-05"],
+      "notes": "Use the existing browser assets under browser/ and preserve the current search and passage-link behavior."
+    },
+    {
+      "id": "AI-08",
+      "wave": 6,
+      "area": "Browser client",
+      "scope": "M",
+      "title": "Render bilingual answers and linked source passages",
+      "description": "Display the answer in the question language and original-language source content, with citations that open the corresponding formatted sermon passage.",
+      "criteria": "- Render the question-language answer and original-language content as clearly separated sections.\n- Each cited source shows sermon title, date, passage number, and the checkable excerpt.\n- Opening a citation navigates to the corresponding passage in the existing reader.\n- Render sermon formatting supported by the current passage data without changing the canonical source text.",
+      "requires": ["AI-07"],
+      "notes": "A citation is a verifiable corpus passage, not an uncited AI assertion."
+    },
+    {
+      "id": "AI-09",
+      "wave": 6,
+      "area": "Browser client",
+      "scope": "S",
+      "title": "Show per-query AI usage and budget status",
+      "description": "Expose the usage metadata returned by the backend and explain when the configured AI budget blocks another query.",
+      "criteria": "- After a completed query, display available token usage and the cost estimate or its unavailable state.\n- When a limit blocks a request, explain that no model call was made.\n- Do not imply that a failed or rejected query incurred a model charge when the API reports no invocation.",
+      "requires": ["AI-06", "AI-07"],
+      "notes": "Do not expose provider credentials or internal CLI output in the browser."
+    },
+    {
+      "id": "AI-10",
+      "wave": 7,
+      "area": "Infrastructure and privacy",
+      "scope": "M",
+      "title": "Configure the app for the selected personal deployment mode",
+      "description": "Provide the runtime configuration and operator instructions to start or deploy the frontend, Rust backend, and agent CLI/model endpoint according to AI-01.",
+      "criteria": "- Frontend, backend, and model adapter can be started or deployed using the selected topology.\n- Model endpoint and credentials are provided server-side through environment configuration and are not embedded in browser assets.\n- Document setup, updates, data location, and backups for any locally stored data.\n- Keep the deployment private according to the access boundary selected in AI-01.",
+      "requires": ["AI-01", "AI-06", "AI-08", "AI-09"],
+      "notes": "Do not add account creation or cloud synchronization in this task; preserve a path to revisit those choices later."
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "project": {
+    "name": "Message Search",
+    "title": "AI-powered bilingual sermon search",
+    "workspace": "plans/ai-search",
+    "description": "Personal MVP that extends the existing Message Search reader with grounded AI Q&A, bilingual answers, passage citations, and cost visibility. Notes, highlights, quote translation, sermon preparation, accounts, and cloud-synced personal data are future work."
+  },
+  "areas": [
+    {
+      "label": "Domain and API contracts",
+      "color": "#FBBF24"
+    },
+    {
+      "label": "AI search and backend",
+      "color": "#34D399"
+    },
+    {
+      "label": "Browser client",
+      "color": "#F472B6"
+    },
+    {
+      "label": "Infrastructure and privacy",
+      "color": "#60A5FA"
+    }
+  ],
+  "waves": [
+    "Decisions and contracts",
+    "Corpus retrieval and model adapter",
+    "AI answer endpoint",
+    "Usage measurement and cost limits",
+    "Browser workflow",
+    "Answer rendering and usage visibility",
+    "Prepare the chosen runtime"
+  ],
+  "tasks": [
+    {
+      "id": "AI-01",
+      "wave": 1,
+      "area": "Infrastructure and privacy",
+      "scope": "M",
+      "title": "Choose the personal MVP deployment and privacy boundary",
+      "requires": [],
+      "complete": false
+    },
+    {
+      "id": "AI-02",
+      "wave": 1,
+      "area": "Domain and API contracts",
+      "scope": "M",
+      "title": "Define the grounded bilingual AI search contract",
+      "requires": [],
+      "complete": false
+    },
+    {
+      "id": "AI-03",
+      "wave": 2,
+      "area": "AI search and backend",
+      "scope": "M",
+      "title": "Retrieve and package corpus evidence for AI questions",
+      "requires": [
+        "AI-02"
+      ],
+      "complete": false
+    },
+    {
+      "id": "AI-04",
+      "wave": 2,
+      "area": "AI search and backend",
+      "scope": "M",
+      "title": "Connect the agent CLI to the configured model endpoint",
+      "requires": [
+        "AI-01",
+        "AI-02"
+      ],
+      "complete": false
+    },
+    {
+      "id": "AI-05",
+      "wave": 3,
+      "area": "AI search and backend",
+      "scope": "M",
+      "title": "Expose the end-to-end AI question and answer endpoint",
+      "requires": [
+        "AI-03",
+        "AI-04"
+      ],
+      "complete": false
+    },
+    {
+      "id": "AI-06",
+      "wave": 4,
+      "area": "AI search and backend",
+      "scope": "M",
+      "title": "Measure AI usage and enforce configurable cost limits",
+      "requires": [
+        "AI-05"
+      ],
+      "complete": false
+    },
+    {
+      "id": "AI-07",
+      "wave": 5,
+      "area": "Browser client",
+      "scope": "M",
+      "title": "Add the AI search form and request states to the reader",
+      "requires": [
+        "AI-02",
+        "AI-05"
+      ],
+      "complete": false
+    },
+    {
+      "id": "AI-08",
+      "wave": 6,
+      "area": "Browser client",
+      "scope": "M",
+      "title": "Render bilingual answers and linked source passages",
+      "requires": [
+        "AI-07"
+      ],
+      "complete": false
+    },
+    {
+      "id": "AI-09",
+      "wave": 6,
+      "area": "Browser client",
+      "scope": "S",
+      "title": "Show per-query AI usage and budget status",
+      "requires": [
+        "AI-06",
+        "AI-07"
+      ],
+      "complete": false
+    },
+    {
+      "id": "AI-10",
+      "wave": 7,
+      "area": "Infrastructure and privacy",
+      "scope": "M",
+      "title": "Configure the app for the selected personal deployment mode",
+      "requires": [
+        "AI-01",
+        "AI-06",
+        "AI-08",
+        "AI-09"
+      ],
+      "complete": false
+    }
+  ],
+  "version": 1
+}
