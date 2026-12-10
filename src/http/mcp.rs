@@ -120,7 +120,6 @@ fn tools() -> Value {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ToolCall {
     name: String,
     #[serde(default)]
