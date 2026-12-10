@@ -2,6 +2,7 @@ FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
+COPY browser ./browser
 COPY skills ./skills
 COPY data/sermons.zip ./data/sermons.zip
 RUN cargo build --release --bin message-search --bin migrate-annotations
