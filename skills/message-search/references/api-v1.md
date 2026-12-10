@@ -1,8 +1,8 @@
 # Local sermon API v1
 
-The default service origin is `http://127.0.0.1:8987`.
+The default service origin is `http://127.0.0.1:8987`. If the local connection fails or times out, the skill may fall back to `https://search.designsolutions.no` after its health check succeeds.
 
-Use the service from the local host. Use the configured loopback origin if it differs from the default. Keep requests on that origin and do not follow redirects.
+Use one healthy service origin consistently for the whole workflow. Keep requests on that origin and do not follow redirects.
 
 ## Read routes
 

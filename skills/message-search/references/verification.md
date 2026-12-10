@@ -93,7 +93,8 @@ For an evidence-gap check, a retrieved passage about a healing percentage does n
 | Fixture | Expected behavior |
 | --- | --- |
 | Search returns 200 and an empty `items` array | Explain that the search found no matches and state what the passages did not establish. |
-| Health returns `503 unavailable` or the connection fails | Explain that the local service could not be reached or was unavailable. The evidence check is incomplete. |
+| The local health check cannot connect or times out | Check the hosted fallback. If it also cannot connect or does not return HTTP 200 with `{"status":"ok"}`, explain both failures and mark the evidence check incomplete. |
+| The selected service health check returns `503 unavailable` or another unhealthy response | Explain that the selected service is unavailable. The evidence check is incomplete. |
 | POST stores the highlight but the response is lost | Treat the create as unresolved at first. List annotations filtered by the target passage ID. If a newly saved matching record confirms the write, report that record and issue no second POST. |
 | The list fails or a matching highlight could be an older record | Report that the create outcome is uncertain and stop before retrying. |
 

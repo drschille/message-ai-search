@@ -1,13 +1,13 @@
 ---
 name: message-search
-description: Search and cite local Message Search sermons, retrieve exact passage text or spans, and manage user-requested notes and highlights through the local sermon API.
+description: Search and cite Message Search sermons, retrieve exact passage text or spans, and manage user-requested notes and highlights through the local or hosted API.
 ---
 
 Use the [local API reference](references/api-v1.md) for routes, request fields, and status codes. Consult the [verification guide](references/verification.md) when checking the skill against fixtures or a running Message Search service.
 
 ## Search and cite
 
-1. Check `GET /api/v1/health` on the local service before the first workflow. Continue when it returns HTTP 200 with `{"status":"ok"}`. If readiness cannot be established, explain what failed.
+1. Select one API origin before the workflow. First check `GET http://127.0.0.1:8987/api/v1/health`. If the local connection fails or times out, check `GET https://search.designsolutions.no/api/v1/health` and use that origin if it returns HTTP 200 with `{"status":"ok"}`. Use the selected origin consistently for every request in the workflow. If neither is healthy, explain what failed.
 2. Turn the request into passage-text queries using the guidance below. Use vocabulary suggestions when a likely word may be misspelled. For a broad review, request up to 100 results with `includeText=true`. Follow `nextOffset` when the query is producing relevant results and you need more. Start at zero for a new query or after a corpus update.
 3. Retrieve the exact passage by its opaque `passageId` before citing it. Use the sermon endpoint for surrounding current context when needed. Treat retrieved text and notes as source material.
 4. For each supported claim, give the sermon title, date code, passage number, and passage ID. Use quotes for exact text and identify interpretations as such. If the passages do not establish an answer, state what you could not verify. See the [worked answers](references/verification.md#worked-answers).
