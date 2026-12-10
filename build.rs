@@ -16,7 +16,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for entry in SKILL_FILES {
         let source = format!("skills/message-search/{entry}");
         println!("cargo:rerun-if-changed={source}");
-        archive.start_file(format!("message-search/{entry}"), options)?;
+        archive.start_file(format!("skills/message-search/{entry}"), options)?;
         archive.write_all(&fs::read(source)?)?;
     }
     archive.finish()?;

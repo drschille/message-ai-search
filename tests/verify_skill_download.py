@@ -65,9 +65,9 @@ def verify_download(origin, workspace):
         assert response.headers.get_filename() == "message-search.zip"
         data = response.read()
     with ZipFile(io.BytesIO(data)) as archive:
-        assert sorted(archive.namelist()) == sorted(f"message-search/{f}" for f in SKILL_FILES)
+        assert sorted(archive.namelist()) == sorted(f"skills/message-search/{f}" for f in SKILL_FILES)
         archive.extractall(workspace)
-    extracted = workspace / "message-search"
+    extracted = workspace / "skills" / "message-search"
     for name in SKILL_FILES:
         assert (extracted / name).read_bytes() == (ROOT / "skills/message-search" / name).read_bytes()
     return extracted

@@ -2,6 +2,8 @@
 
 The default service origin is `http://127.0.0.1:8987`. If the local connection fails or times out, the skill may fall back to `https://search.designsolutions.no` after its health check succeeds.
 
+For ChatGPT, connect the remote MCP server at `https://search.designsolutions.no/mcp` and use its read-only tools: `search_passages`, `get_passage`, `get_sermon`, and `lookup_vocabulary`. ChatGPT should call those tools directly rather than making outbound HTTP requests from its execution environment. The HTTP routes below remain for local agent hosts.
+
 Use one healthy service origin consistently for the whole workflow. Keep requests on that origin and do not follow redirects.
 
 ## Read routes

@@ -4,6 +4,7 @@ pub mod annotations;
 pub mod browser;
 mod database;
 mod error;
+pub mod mcp;
 mod reads;
 
 pub use error::ApiError;
@@ -217,6 +218,7 @@ impl LocalService {
     pub async fn serve(self, additional_routes: Router<ServiceState>) -> io::Result<()> {
         let auth_state = self.state.clone();
         let app = reads::routes()
+            .merge(mcp::routes())
             .route("/auth/config", get(auth_config))
             .merge(additional_routes)
             .fallback(|| async { ApiError::not_found("Route not found.") })

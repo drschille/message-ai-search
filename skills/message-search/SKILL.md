@@ -5,6 +5,8 @@ description: Search and cite Message Search sermons, retrieve exact passage text
 
 Use the [local API reference](references/api-v1.md) for routes, request fields, and status codes. Consult the [verification guide](references/verification.md) when checking the skill against fixtures or a running Message Search service.
 
+In ChatGPT, use the connected **Message Search** MCP app for `search_passages`, `get_passage`, `get_sermon`, and `lookup_vocabulary`. Use those tools for all sermon data access; do not try to call the service URL from ChatGPT's execution environment. The current MCP connection is read-only. If asked to create, update, or delete a note or highlight in ChatGPT, explain that annotation changes are not available through this connection. In Codex CLI and Claude Code, continue with the HTTP API instructions below.
+
 ## Search and cite
 
 1. Select one API origin before the workflow. First check `GET http://127.0.0.1:8987/api/v1/health`. If the local connection fails or times out, check `GET https://search.designsolutions.no/api/v1/health` and use that origin if it returns HTTP 200 with `{"status":"ok"}`. Use the selected origin consistently for every request in the workflow. If neither is healthy, explain what failed.

@@ -1,15 +1,15 @@
 # Install the Message Search skill
 
-Download and extract `message-search.zip`. Keep the entire `message-search` directory together, including its `references/` folder.
+Upload `message-search.zip` directly in ChatGPT. For Codex CLI or Claude Code, extract the archive and use the `skills/message-search/` directory, keeping its `references/` folder with `SKILL.md`.
 
 ### ChatGPT
 
-In ChatGPT, open **Plugins → Skills → Add → Upload from your computer**, then upload `message-search.zip`. Once installed, invoke it by typing `@message-search` in a chat.
+In ChatGPT, upload `message-search.zip` under **Plugins → Skills → Add → Upload from your computer**. Then add a custom MCP server connection for `https://search.designsolutions.no/mcp` under Plugins and enable its read-only tools. Once both are installed, invoke Message Search in a chat.
 
 | Host | Move the extracted folder here in your project | Invoke from that project |
 | --- | --- | --- |
-| Codex CLI | `.agents/skills/message-search/` | Type `$message-search` and select the skill |
-| Claude Code | `.claude/skills/message-search/` | Type `/message-search` |
+| Codex CLI | Copy `skills/message-search/` to `.agents/skills/message-search/` | Type `$message-search` and select the skill |
+| Claude Code | Copy `skills/message-search/` to `.claude/skills/message-search/` | Type `/message-search` |
 
 The installed directory contains `SKILL.md` directly inside `message-search/`. Launch your agent in that project and invoke the skill with a request such as “Find passages about listening and cite the exact text.”
 

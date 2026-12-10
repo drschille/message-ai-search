@@ -40,6 +40,8 @@ cargo run --bin serve-message-search -- /tmp/messagehub.sqlite
 
 The service binds to `127.0.0.1:8987` by default. Pass a port after the database path to override it, or pass `0` and use the address printed at startup.
 
+The service also exposes a stateless, read-only MCP endpoint at `/mcp` for remote clients. The hosted service can be connected from ChatGPT at `https://search.designsolutions.no/mcp`; it provides sermon search, passage and sermon retrieval, and vocabulary lookup without requiring ChatGPT's execution environment to make outbound HTTP requests.
+
 ```sh
 curl -fsS http://127.0.0.1:8987/api/v1/health
 curl -fsS --get --data-urlencode 'q=faith' http://127.0.0.1:8987/api/v1/search
